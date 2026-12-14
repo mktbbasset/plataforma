@@ -39,7 +39,7 @@ a{color:var(--azul-ink)}
 .marca{display:inline-flex;align-items:center;gap:7px;color:#fff;font-size:20px;font-weight:300;letter-spacing:.3px;line-height:1}
 .marca b{background:var(--amarelo);color:var(--navy);border-radius:7px;padding:4px 8px;font-weight:800;letter-spacing:0}
 .marca-img{height:34px;width:auto;max-width:200px;display:block}
-.marca-logo{display:inline-flex;align-items:center;background:#fff;border-radius:10px;padding:5px 12px}
+.marca-logo{display:inline-flex;align-items:center}
 .hero-top .marca-img{height:44px;max-width:240px}
 .hero-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.hero-top .sp{flex:1}.hero-top .marca{font-size:24px}.hero-top .marca-img{height:38px}
 .lnk-hero,.lnk-cod{background:none;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px;cursor:pointer}.lnk-hero:hover{background:rgba(255,255,255,.12)}
@@ -1108,6 +1108,25 @@ function tabelaMov(){
     <td>${[m.cod,m.setor,m.dependencia,m.obs].filter(Boolean).map(esc).join(' · ')}</td><td>${esc(loginDe(m.por))}</td></tr>`;}).join('')}</tbody></table>`;
 }
 
+/* zerar o sistema (fim da fase de testes): apaga pedidos, consultas e movimentações; opcionalmente os brindes e os backups */
+async function contarParaZerar(modo){
+  const n=async c=>(await F.getDocs(col(c))).size;
+  const [ped,mov,bk]=await Promise.all([n('brindes_pedidos'),n('brindes_mov'),n('brindes_backups')]);
+  return {ped,mov,bk,itens:modo==='tudo'?await n('brindes_itens'):0};
+}
+async function zerarTudo(modo,apagarBk){
+  if(!apagarBk)await salvarBackup('antes-zerar','Antes de zerar o sistema',await coletarTudo());
+  const ler=async n=>(await F.getDocs(col(n))).docs,refs=[];
+  const [ped,mov]=await Promise.all([ler('brindes_pedidos'),ler('brindes_mov')]);
+  ped.forEach(d=>{refs.push(d.ref);const c=d.data().cod;if(c)refs.push(dref('brindes_consulta',c));});
+  mov.forEach(d=>refs.push(d.ref));
+  let nIt=0;
+  if(modo==='tudo'){const [it,vi]=await Promise.all([ler('brindes_itens'),ler('brindes_vitrine')]);nIt=it.length;it.forEach(d=>refs.push(d.ref));vi.forEach(d=>refs.push(d.ref));}
+  if(apagarBk){(await ler('brindes_backups')).forEach(d=>{for(let i=0;i<(d.data().partes||0);i++)refs.push(F.doc(db,'brindes_backups',d.id,'partes',String(i)));refs.push(d.ref);});}
+  for(let i=0;i<refs.length;i+=400){const b=F.writeBatch(db);refs.slice(i,i+400).forEach(r=>b.delete(r));await b.commit();}
+  MV.sel=new Set();try{invDescartar();}catch(e){}
+  return {ped:ped.length,mov:mov.length,itens:nIt};
+}
 /* excluir movimentações (por exemplo, as de teste). O estoque atual dos brindes não muda; antes de apagar, guarda-se um backup completo */
 function atualizarMvBotao(){const b=$('#mv-del');if(b){b.disabled=!MV.sel.size;b.textContent=`Excluir selecionadas (${MV.sel.size})`;}}
 async function excluirMovs(ids){
@@ -1219,6 +1238,12 @@ function viewCfg(){
     <p class="muted" style="margin:0">O sistema guarda sozinho um backup por dia e um por mês, ao abrir este painel. Aqui você também pode baixar os dados.</p>
     <div class="row"><button class="btn" data-act="bk-agora">Fazer backup agora</button><button class="btn" data-act="bk-xls">Baixar tudo em Excel</button><button class="btn" data-act="bk-json">Baixar arquivo de segurança (.json)</button><button class="btn" data-act="sync-vitrine">Ressincronizar vitrine do formulário</button></div>
     ${CF.msg?`<div class="alert ok">${esc(CF.msg)}</div>`:''}</div>
+  ${ehGestor()?`<div class="card stack" style="border-color:var(--bad,#c0392b)"><h2>Zerar o sistema de brindes</h2>
+    <p class="muted" style="margin:0">Para sair da fase de testes e começar do zero. Escolha o que apagar:</p>
+    <label style="display:flex;gap:10px;align-items:flex-start"><input type="radio" name="zr-modo" value="hist" checked style="margin-top:4px"><span><b>Só pedidos e movimentações.</b> Os brindes cadastrados, as fotos e as quantidades em estoque continuam como estão.</span></label>
+    <label style="display:flex;gap:10px;align-items:flex-start"><input type="radio" name="zr-modo" value="tudo" style="margin-top:4px"><span><b>Tudo.</b> Apaga também os brindes cadastrados (estoque, fotos e vitrine do formulário). Ficam só as listas de setores, dependências e categorias, o aviso do formulário, o limite de estoque baixo, a logomarca e o acesso da equipe.</span></label>
+    <label style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="zr-bk" style="margin-top:4px"><span>Apagar também as cópias de segurança antigas. <b>Sem esta marca, o sistema guarda uma cópia de tudo antes de zerar.</b></span></label>
+    <div class="row"><button class="btn danger" data-act="zerar">Zerar…</button></div></div>`:''}
   <div class="card stack"><h2>Quem tem acesso</h2><p class="muted" style="margin:0">O acesso vem do perfil da pessoa, definido no sistema de projetos (tela Acessos). Administrador, Acesso irrestrito e Analista aceitam, recusam e entregam pedidos. O Estagiário / externo vê os pedidos e só dá baixa na entrega. Somente leitura não entra em brindes.</p>
     ${CF.equipe?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Usuário</th><th>Perfil</th><th>Em brindes</th></tr></thead><tbody>${CF.equipe.map(u=>`<tr><td>${esc(loginDe(u.id))}</td><td>${esc({admin:'Administrador',gestor:'Acesso irrestrito',analista:'Analista',brindes:'Estagiário / externo'}[u.papel]||u.papel||'')}</td><td>${u.papel==='brindes'?'operação: vê os pedidos e entrega':'gestão: aceita, recusa e entrega'}</td></tr>`).join('')}</tbody></table></div>`:`<div><button class="btn" data-act="ver-equipe">Mostrar a lista</button></div>`}</div>`;
 }
@@ -1268,6 +1293,13 @@ const ACT={
   'mov-excluir':()=>{if(!ehGestor())return;const ids=[...MV.sel].filter(id=>S.mov.some(m=>m.id===id));if(!ids.length)return;const n=ids.length,pl=n>1;
     modalSimples({titulo:`Excluir ${n} movimentaç${pl?'ões':'ão'}`,texto:`${pl?'Essas movimentações saem':'Essa movimentação sai'} do histórico. <b>O estoque atual dos brindes não muda</b>: as quantidades continuam como estão. Se os testes alteraram o estoque, acerte depois pelo inventário. Antes de excluir, o sistema guarda um backup completo, que dá para restaurar.`,botao:`Excluir ${n}`,perigo:true,
       onOk:async()=>{await excluirMovs(ids);MV.sel=new Set();toast(`${n} movimentaç${pl?'ões excluídas':'ão excluída'}`);}});},
+  zerar:async t=>{if(!ehGestor())return;const modo=($('[name="zr-modo"]:checked')||{}).value||'hist',apBk=$('#zr-bk').checked;t.disabled=true;
+    let c;try{c=await contarParaZerar(modo);}catch(e){toast(erroMsg(e));t.disabled=false;return;}t.disabled=false;
+    const lista=[`<b>${nf(c.ped)}</b> pedido${c.ped===1?'':'s'}`,`<b>${nf(c.mov)}</b> movimentaç${c.mov===1?'ão':'ões'}`];if(modo==='tudo')lista.push(`<b>${nf(c.itens)}</b> brinde${c.itens===1?'':'s'} cadastrado${c.itens===1?'':'s'} (com fotos)`);if(apBk)lista.push(`<b>${nf(c.bk)}</b> cópia${c.bk===1?'':'s'} de segurança`);
+    modalSimples({titulo:'Zerar o sistema de brindes',texto:`Vai apagar: ${lista.join(', ')}.<br>${modo==='tudo'?'Os brindes também saem do formulário público.':'O estoque dos brindes continua como está.'} ${apBk?'<b>Não haverá como voltar atrás.</b>':'Antes de apagar, o sistema guarda uma cópia de tudo.'}<br>Para confirmar, digite <b>ZERAR</b>:`,
+      campos:'<input type="text" id="zr-txt" autocomplete="off" style="max-width:200px;margin-top:8px" aria-label="Digite ZERAR para confirmar">',botao:'Zerar agora',perigo:true,
+      onOk:async()=>{if(($('#zr-txt').value||'').trim().toUpperCase()!=='ZERAR')throw falha('Digite ZERAR para confirmar.');const r=await zerarTudo(modo,apBk);toast(`Sistema zerado: ${nf(r.ped)} pedidos, ${nf(r.mov)} movimentações${modo==='tudo'?`, ${nf(r.itens)} brindes`:''}.`);renderPainel(true);}});
+    const ok=$('#ms-ok');ok.disabled=true;$('#zr-txt').addEventListener('input',e=>{ok.disabled=(e.target.value||'').trim().toUpperCase()!=='ZERAR';});},
   'xls-mov':()=>baixarXlsx(`brindes-movimentacoes-${sufixo()}.xlsx`,[abaMov(movsFiltrados())]),
   'rel-ap':()=>{const de=$('#r-de').value,ate=$('#r-ate').value;if(!de||!ate||de>ate){toast('Confira as datas do período');return;}REL.de=de;REL.ate=ate;renderPainel(true);},
   'xls-rel':()=>{const d=dadosRel();baixarXlsx(`brindes-relatorio-${REL.de}_a_${REL.ate}.xlsx`,[
