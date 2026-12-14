@@ -671,7 +671,7 @@ function ligarForm(){
     const t=e.target.closest('[data-act]');if(!t||MODO!=='form')return;
     const a=t.dataset.act,id=t.dataset.id;
     if(a==='add'){if(nCesta()>=MAX_ITENS){toast(`No máximo ${MAX_ITENS} tipos de brinde por pedido`);return;}FORM.cesta[id]=1;$('#cat').innerHTML=catalogoHTML();$('#f-resumo').innerHTML=barraCesta();}
-    else if(a==='mais'){const q=(FORM.cesta[id]||0)+int0(t.dataset.d);if(q<=0)delete FORM.cesta[id];else FORM.cesta[id]=Math.min(q,MAX_QTD);$('#cat').innerHTML=catalogoHTML();$('#f-resumo').innerHTML=barraCesta();}
+    else if(a==='mais'){const q=(FORM.cesta[id]||0)+(parseInt(t.dataset.d,10)||0);if(q<=0)delete FORM.cesta[id];else FORM.cesta[id]=Math.min(q,MAX_QTD);$('#cat').innerHTML=catalogoHTML();$('#f-resumo').innerHTML=barraCesta();}
     else if(a==='abrir-cons'){FORM.consAberta=true;FORM.consRes=null;FORM.consErro='';if(t.dataset.cod){FORM.consCod=t.dataset.cod;FORM.consAberta=true;consultarPedido();}else{FORM.consCod=FORM.consCod||FORM.ok||codsSalvos()[0]||'';renderForm();}window.scrollTo(0,0);}
     else if(a==='fechar-cons'){FORM.consAberta=false;renderForm();window.scrollTo(0,0);}
     else if(a==='outro'){zerarForm();renderForm();window.scrollTo(0,0);}
