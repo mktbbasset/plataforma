@@ -135,6 +135,15 @@ input.money{text-align:right;font-weight:700}
 .pill.bad{background:var(--bad-soft);color:var(--bad)}
 .pill.neutral{background:var(--surface-2);color:var(--ink-2)}
 .pill.pd{background:var(--amarelo);color:#141A3C}
+.pill.pdm{background:transparent;border:1px solid var(--line);color:var(--ink-2);font-weight:700;font-size:11.5px;padding:1px 8px}
+.pdnote{font-weight:500;font-size:12px;color:var(--muted);margin-left:6px}
+.pd-sub td{color:var(--muted);font-style:italic;background:var(--surface-2)}
+.pdstrip{padding:12px 16px}
+.pdstrip-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.pdstrip-h h2{margin:0;font-size:15px}
+.pdstrip-h h2 small{margin-left:8px;font-weight:500}
+.pdstrip .pdm-nums{margin-bottom:6px}
+.pdstrip .pdm-nums b{font-size:18px}
 .nat{display:inline-flex;align-items:center;font-size:12.5px;font-weight:600;color:var(--ink-2);margin-right:10px;white-space:nowrap}
 .uf{display:inline-block;font-size:11.5px;font-weight:800;border:1px solid var(--line);border-radius:5px;padding:0 5px;color:var(--ink-2);margin-right:3px;background:var(--surface)}
 .avs{display:inline-flex}
@@ -233,14 +242,14 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .rub-head,.rub{display:grid;grid-template-columns:minmax(150px,1.3fr) minmax(100px,.9fr) 132px minmax(100px,1fr) 124px 116px 34px;gap:8px;align-items:center}
 .rub-head{font-size:12px;color:var(--muted);font-weight:700;padding:0 0 6px 12px}
 .rub{padding:8px 0 8px 10px;border-left:4px solid var(--c,var(--line));margin-bottom:6px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 8%,transparent),transparent 40%);border-radius:4px}
-.rub.is-pd{background:linear-gradient(90deg,color-mix(in srgb,var(--amarelo) 30%,transparent),transparent 70%)}
+.rub.is-pd{background:linear-gradient(90deg,color-mix(in srgb,var(--amarelo) 14%,transparent),transparent 70%)}
 .rub.over input.money{border-color:var(--bad);box-shadow:0 0 0 2px var(--bad-soft)}
 .rub-alert{grid-column:1/-1;font-size:12.5px;font-weight:700;color:var(--ink-2);padding-left:2px}
 .rub-alert:empty{display:none}
 .rub-alert.bad{color:var(--bad)}
 .pdck{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;line-height:1.15;cursor:pointer;padding:6px 8px;border:1px solid var(--line);border-radius:9px;background:var(--surface);user-select:none}
 .pdck input{width:17px;height:17px;flex:none;accent-color:#141A3C;margin:0}
-.pdck:has(input:checked){background:var(--amarelo);border-color:#C9C900;color:#141A3C}
+.pdck:has(input:checked){background:color-mix(in srgb,var(--amarelo) 38%,var(--surface));border-color:#C9C900;color:#141A3C}
 .pdck:has(input:focus-visible){outline:2px solid var(--azul);outline-offset:2px}
 .pdbox-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .pdbox-h b{font-size:15px}
@@ -957,7 +966,7 @@ const valorPD=(p,ym)=>pdRubs(p,ym).reduce((a,r)=>a+(+r.valor||0),0);
 const mesesPD=p=>[...new Set(pdRubs(p).map(r=>mesRub(p,r)))].sort();
 function pdMes(ym,excl){return S.projetos.filter(p=>ativo(p)&&p.id!==excl).reduce((a,p)=>a+valorPD(p,ym),0);}
 const projsPDmes=ym=>S.projetos.filter(p=>ativo(p)&&valorPD(p,ym)>0);
-const PDPILL=()=>pill('pd','Pequenas Despesas');
+const PDPILL=()=>pill('pdm','Pequena despesa');
 const pendAbertas=p=>p.pendencias.filter(x=>!x.feita).sort((a,b)=>a.data.localeCompare(b.data));
 const proxPend=p=>pendAbertas(p)[0];
 const indPreenchido=p=>!!(p.indicadores&&p.indicadores.preenchidoEm);
@@ -1154,12 +1163,7 @@ VIEW_FN.painel=function(){
       <td class="num" style="font-size:13px;white-space:nowrap">${p.datas.inicio?fdShort(p.datas.inicio):'—'}</td><td>${sinalPend(p)}</td><td class="r num" style="font-weight:800">${brl(valor(p))}${p._global!=null?`<div class="psub" style="font-weight:600;white-space:nowrap">de ${brl(p._global)} no total</div>`:''}</td></tr>`).join('')}
     </tbody><tfoot><tr><td colspan="7">${lista.length} projeto${lista.length>1?'s':''}</td><td class="r num">${brl(totLista)}</td></tr></tfoot></table></div>`:'<div class="empty"><b>Nenhum projeto com estes filtros.</b>Mude os filtros ou cadastre um projeto.</div>'}
   </div>
-  <div class="grid g2 mt">
-    <div class="card"><h2>Pequenas Despesas<small>${fmes(ym)}</small></h2>${pdMeter(ym)}
-      <div style="margin-top:14px">${pdList.map(p=>`<button class="pend-row" data-act="open" data-id="${p.id}" style="grid-template-columns:minmax(0,1fr) auto"><span><b>${esc(p.nome)}</b><small>${esc(p.demandante)}</small></span><span class="num" style="font-weight:800">${brl(valorPD(p,ym))}</span></button>`).join('')||'<div class="muted" style="font-size:13.5px">Nenhuma rubrica de Pequenas Despesas neste mês.</div>'}</div>
-      <div style="margin-top:10px"><button class="link" data-act="pd-list" data-ym="${ym}">Consultar todos os projetos de Pequenas Despesas do mês</button></div>
-    </div>
-  </div>
+  <div class="card mt pdstrip"><div class="pdstrip-h"><h2>Pequenas Despesas<small>${fmes(ym)}</small></h2>${pdList.length?`<button class="link" data-act="pd-list" data-ym="${ym}">Ver ${pdList.length===1?'o projeto':`os ${pdList.length} projetos`} do mês</button>`:'<span class="muted" style="font-size:13px">Nenhuma rubrica marcada neste mês</span>'}</div>${pdMeter(ym)}</div>
   <div class="grid g2 mt">
     <div class="card"><h2>Por natureza da verba<small>${g?'carteira':'seus projetos'} ${S.anoAtivo}</small></h2>${hbars(NAT.map(x=>({label:x.nome,v:pn[x.id],c:x.cor})),{total:totBase})}</div>
     ${side}
@@ -1193,10 +1197,10 @@ const MES_C=['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','
 const ABAS_BASE=[
   {id:'PJ-Atacado e Varejo',t:'PJ-Atacado e Varejo'},{id:'Private',t:'Private'},{id:'RPPS / Governo',t:'RPPS-Gov'},
   {id:'Coligadas',t:'Coligadas'},{id:'Novos Canais / EFPCs',t:'Novos Canais'},{id:'PF-Estilo e Varejo',t:'PF-Estilo e Varejo'}];
-const ABAS_TIPO=[{id:'@mkt',t:'Ações MKT'},{id:'@pd',t:'Pequenas despesas'},{id:'@cultura',t:'Cultura / Rouanet'},{id:'@esporte',t:'Esporte'},{id:'@mob',t:'Mobilizações'}];
-/* Cada lançamento (rubrica) cai numa só aba, como na planilha: tipo de gasto primeiro, depois a área demandante */
+const ABAS_TIPO=[{id:'@mkt',t:'Ações MKT'},{id:'@cultura',t:'Cultura / Rouanet'},{id:'@esporte',t:'Esporte'},{id:'@mob',t:'Mobilizações'},{id:'@pd',t:'Pequenas despesas'}];
+const pdAba=a=>a==='@pd';/* a aba Pequenas despesas é uma lente: reúne as rubricas marcadas, de qualquer natureza, sem tirá-las da aba da sua natureza */
+/* Cada lançamento (rubrica) cai numa só aba, como na planilha: natureza primeiro, depois a área demandante. Pequenas Despesas é só uma marcação: não muda a aba (a aba Pequenas despesas reúne as marcadas) */
 function abaDe(p,r){
-  if(r.pd)return '@pd';
   if(r.natureza==='mobilizacao')return '@mob';
   if(r.natureza==='inc_cultura')return '@cultura';
   if(r.natureza==='inc_esporte')return '@esporte';
@@ -1224,52 +1228,53 @@ function planGeral(L,abas){
   const tot=mesesVec(L),fora=tot.fora>0;
   const pct=v=>tot.tot?`${(v/tot.tot*100).toFixed(1).replace('.',',')}%`:'–';
   /* por área: como no PAC, as Pequenas Despesas contam na área de cada projeto; o Marketing aparece separado por tipo */
-  const TN={'@mkt':'Ações','@pd':'Pequenas despesas'},TS={'@mob':'Mobilização','@cultura':'Cultura / Rouanet','@esporte':'Esporte'};
+  const TN={'@mkt':'Ações'},TS={'@mob':'Mobilização','@cultura':'Cultura / Rouanet','@esporte':'Esporte'};
   const chave=x=>{const t=abaDe(x.p,x.r);if(TS[t])return TS[t];const d=x.p.demandante||'Sem área';return d==='Marketing'?'Marketing · '+TN[t]:d;};
   const abaDaChave=k=>{const s=Object.keys(TS).find(i=>TS[i]===k);if(s)return s;const m=Object.keys(TN).find(i=>'Marketing · '+TN[i]===k);return m||k;};
   const areas=[...new Set(L.map(chave))].sort((a,b)=>(a.startsWith('Marketing')||!!Object.values(TS).includes(a))-(b.startsWith('Marketing')||!!Object.values(TS).includes(b))||a.localeCompare(b,'pt-BR'));
   const linhasArea=areas.map(n=>({n,aba:abaDaChave(n),vec:mesesVec(L.filter(x=>chave(x)===n))}));
-  const tipos=[...NAT.map(n=>({id:n.id,t:n.curto,c:n.cor,f:x=>!x.r.pd&&x.r.natureza===n.id})),{id:'pd',t:'Pequenas despesas',c:'var(--muted)',f:x=>!!x.r.pd}]
-    .map(t=>({t,vec:mesesVec(L.filter(t.f))})).filter(x=>x.vec.tot);
-  const tbl=(tit,linhas,rot,clic)=>`<div class="card mt" style="padding:6px 8px"><div class="tbl-wrap"><table class="tbl pl-tbl"><thead><tr><th>${tit}</th>${mCab(fora)}<th class="r">%</th></tr></thead><tbody>
-    ${linhas.map(x=>`<tr${clic&&x.aba?` class="click" data-act="proj-aba" data-aba="${esc(x.aba)}"`:''}><td><b>${rot(x)}</b></td>${mLin(x.vec,fora)}<td class="r num">${pct(x.vec.tot)}</td></tr>`).join('')}
+  const tipos=NAT.map(n=>({id:n.id,t:n.curto,c:n.cor,f:x=>x.r.natureza===n.id}))
+    .map(t=>({t,vec:mesesVec(L.filter(t.f)),pd:L.filter(x=>t.f(x)&&x.r.pd).reduce((a,x)=>a+x.v,0)})).filter(x=>x.vec.tot);
+  const vecPD=mesesVec(L.filter(x=>x.r.pd));
+  const tbl=(tit,linhas,rot,clic,extra='')=>`<div class="card mt" style="padding:6px 8px"><div class="tbl-wrap"><table class="tbl pl-tbl"><thead><tr><th>${tit}</th>${mCab(fora)}<th class="r">%</th></tr></thead><tbody>
+    ${linhas.map(x=>`<tr${clic&&x.aba?` class="click" data-act="proj-aba" data-aba="${esc(x.aba)}"`:''}><td><b>${rot(x)}</b></td>${mLin(x.vec,fora)}<td class="r num">${pct(x.vec.tot)}</td></tr>`).join('')}${extra}
     </tbody><tfoot><tr><td>Total</td>${mLin(tot,fora)}<td class="r num">100%</td></tr></tfoot></table></div></div>`;
   const orc=can('orcamento')?`<div class="mt">${boxesItens(S.anoAtivo,projAno().filter(ativo),{nat:false})}</div>`:'';
   return `${orc}
   ${tbl('Consumo por área',linhasArea,x=>esc(x.n),true)}
-  ${tbl('Por tipo de gasto',tipos,x=>`<i class="dot" style="background:${x.t.c}"></i> ${esc(x.t.t)}`,false)}
-  <p class="hint" style="margin:8px 0 0">Valores em reais, no mês de cada rubrica (ou no início do projeto, quando a rubrica não tem mês). As Pequenas Despesas contam na área de cada projeto, como no PAC. Nas abas, elas ficam separadas. Clique numa área para abrir a aba. Cancelados não entram.</p>`;
+  ${tbl('Por natureza',tipos,x=>`<i class="dot" style="background:${x.t.c}"></i> ${esc(x.t.t)}`,false,vecPD.tot?`<tr class="pd-sub click" data-act="proj-aba" data-aba="@pd" title="Abrir a aba Pequenas despesas"><td>Dos quais, Pequenas Despesas</td>${mLin(vecPD,fora)}<td class="r num">${pct(vecPD.tot)}</td></tr>`:'')}
+  <p class="hint" style="margin:8px 0 0">Valores em reais, no mês de cada rubrica (ou no início do projeto, quando a rubrica não tem mês). Cada rubrica conta na sua natureza e na área do projeto. Pequenas Despesas é uma marcação: o valor já está nos totais, e a linha cinza mostra quanto dele é pequena despesa. Clique numa área para abrir a aba. Cancelados não entram.</p>${vecPD.tot?`<p class="hint pdwhere" style="margin:6px 0 0"><b>Pequenas Despesas por natureza:</b> ${tipos.filter(x=>x.pd).map(x=>`${esc(x.t.t)} ${brl(x.pd)}`).join(' · ')}.</p>`:''}`;
 }
 function planAba(L,aba,abas){
-  const ls=L.filter(x=>x.aba===aba.id),vec=mesesVec(ls),fora=vec.fora>0,P=UI.proj;
+  const ls=L.filter(x=>pdAba(aba.id)?!!x.r.pd:x.aba===aba.id),vec=mesesVec(ls),fora=vec.fora>0,P=UI.proj;
   const pn={};ls.forEach(x=>pn[x.r.natureza]=(pn[x.r.natureza]||0)+x.v);
   const tiles=`<div class="kp-strip" style="margin-top:0"><div class="kp" style="cursor:default"><div class="l">Total da aba</div><div class="v num">${brl(vec.tot)}</div></div>
     <div class="kp" style="cursor:default"><div class="l">Lançamentos</div><div class="v num">${ls.length}</div></div>
     <div class="kp" style="cursor:default"><div class="l">Projetos</div><div class="v num">${new Set(ls.map(x=>x.p.id)).size}</div></div>
-    ${Object.entries(pn).map(([n,v])=>`<div class="kp" style="cursor:default"><div class="l"><i class="dot" style="background:${NATMAP[n].cor}"></i> ${esc(NATMAP[n].curto)}</div><div class="v num">${brl(v)}</div></div>`).join('')}</div>`;
+    ${Object.entries(pn).map(([n,v])=>`<div class="kp" style="cursor:default"><div class="l"><i class="dot" style="background:${NATMAP[n].cor}"></i> ${esc(NATMAP[n].curto)}</div><div class="v num">${brl(v)}</div></div>`).join('')}${(()=>{const v=pdAba(aba.id)?0:ls.filter(x=>x.r.pd).reduce((a,x)=>a+x.v,0);return v?`<div class="kp" style="cursor:default" title="Já contado no total da aba"><div class="l">Inclui Pequenas Despesas</div><div class="v num">${brl(v)}</div></div>`:'';})()}</div>`;
   const modo=`<div class="row" style="margin-bottom:10px"><div class="seg" role="group" aria-label="Formato da aba">${segBtn('proj','fmt','mes','Mês a mês')}${segBtn('proj','fmt','lista','Lançamentos')}</div></div>`;
   let corpo;
   if(!ls.length)corpo='<div class="empty"><b>Nada nesta aba com os filtros atuais.</b>Mude os filtros ou escolha outra aba.</div>';
   else if(P.fmt==='lista'){
     const o=[...ls].sort((a,b)=>(a.p.datas.inicio||a.mes+'-99').localeCompare(b.p.datas.inicio||b.mes+'-99')||a.p.nome.localeCompare(b.p.nome,'pt-BR'));
     corpo=`<div class="tbl-wrap"><table class="tbl pl-tbl"><thead><tr><th>Início</th><th>Fim</th><th>Evento</th><th>Informações</th><th>UF</th><th>Responsável</th><th>Natureza</th><th>Mês</th><th class="r">Valor</th></tr></thead><tbody>
-    ${o.map(x=>`<tr class="click" data-act="open" data-id="${x.p.id}"><td class="num">${fd(x.p.datas.inicio)}</td><td class="num">${fd(x.p.datas.fim||x.p.datas.inicio)}</td><td><b>${esc(x.p.nome)}</b></td><td>${esc(x.r.obs||'')||'<span class="muted">—</span>'}</td><td>${x.r.uf?ufTags([x.r.uf]):ufTags(x.p.localidades.slice(0,2))}</td><td>${avatars(x.p.responsaveis)}</td><td><span class="nat"><i class="dot" style="background:${NATMAP[x.r.natureza].cor}"></i>${esc(NATMAP[x.r.natureza].curto)}</span></td><td class="num">${esc(fmes(x.mes))}</td><td class="r num"><b>${brl(x.v)}</b></td></tr>`).join('')}
+    ${o.map(x=>`<tr class="click" data-act="open" data-id="${x.p.id}"><td class="num">${fd(x.p.datas.inicio)}</td><td class="num">${fd(x.p.datas.fim||x.p.datas.inicio)}</td><td><b>${esc(x.p.nome)}</b></td><td>${esc(x.r.obs||'')||'<span class="muted">—</span>'}</td><td>${x.r.uf?ufTags([x.r.uf]):ufTags(x.p.localidades.slice(0,2))}</td><td>${avatars(x.p.responsaveis)}</td><td><span class="nat"><i class="dot" style="background:${NATMAP[x.r.natureza].cor}"></i>${esc(NATMAP[x.r.natureza].curto)}</span>${x.r.pd?' '+PDPILL():''}</td><td class="num">${esc(fmes(x.mes))}</td><td class="r num"><b>${brl(x.v)}</b></td></tr>`).join('')}
     </tbody><tfoot><tr><td colspan="8">${ls.length} lançamento${ls.length>1?'s':''}</td><td class="r num">${brl(vec.tot)}</td></tr></tfoot></table></div>`;
   }else{
     const pr=[];const idx={};ls.forEach(x=>{let e=idx[x.p.id];if(!e){e=idx[x.p.id]={p:x.p,l:[]};pr.push(e);}e.l.push(x);});
     pr.forEach(e=>{e.vec=mesesVec(e.l);e.ini=e.p.datas.inicio||'9999';});
     pr.sort((a,b)=>a.ini.localeCompare(b.ini)||a.p.nome.localeCompare(b.p.nome,'pt-BR'));
     corpo=`<div class="tbl-wrap"><table class="tbl pl-tbl"><thead><tr><th>Evento</th>${mCab(fora)}</tr></thead><tbody>
-    ${pr.map(e=>`<tr class="click" data-act="open" data-id="${e.p.id}"><td><b>${esc(e.p.nome)}</b><div class="psub">${esc(e.p.demandante)} ${ufTags(e.p.localidades.slice(0,3))}</div></td>${mLin(e.vec,fora)}</tr>`).join('')}
+    ${pr.map(e=>`<tr class="click" data-act="open" data-id="${e.p.id}"><td><b>${esc(e.p.nome)}</b>${e.l.some(x=>x.r.pd)?' '+PDPILL():''}<div class="psub">${esc(e.p.demandante)} ${ufTags(e.p.localidades.slice(0,3))}</div></td>${mLin(e.vec,fora)}</tr>`).join('')}
     </tbody><tfoot><tr><td>Total</td>${mLin(vec,fora)}</tr></tfoot></table></div>`;
   }
-  const pdN=aba.id==='@pd'?`<div class="note" style="margin-bottom:12px">Limite mensal de Pequenas Despesas: ${brl(S.config.limitePD)}. O cadastro trava valores acima do saldo de cada mês.</div>`:'';
+  const pdN=pdAba(aba.id)?`<div class="note" style="margin-bottom:12px">Aqui ficam as rubricas marcadas como Pequenas Despesas, de qualquer natureza. Os mesmos valores também estão na aba da natureza de cada uma, então não some esta aba com as outras. Limite mensal: ${brl(S.config.limitePD)}. O cadastro trava valores acima do saldo de cada mês.</div>`:'';
   return `${tiles}<div class="card mt" style="padding:12px 14px">${pdN}${modo}${corpo}</div>`;
 }
 function planilhaBody(){
   const P=UI.proj,L=planLanc(),abas=planAbas(L);
   if(P.aba!=='geral'&&!abas.some(a=>a.id===P.aba))P.aba='geral';
-  const cnt=a=>L.filter(x=>x.aba===a.id).length;
+  const cnt=a=>L.filter(x=>pdAba(a.id)?!!x.r.pd:x.aba===a.id).length;
   const tabs=`<div class="pl-tabs" role="tablist" aria-label="Abas do PAC"><button role="tab" aria-selected="${P.aba==='geral'}" class="${P.aba==='geral'?'on':''}" data-act="proj-aba" data-aba="geral">Visão geral</button>${abas.map(a=>{const n=cnt(a);return `<button role="tab" aria-selected="${P.aba===a.id}" class="${P.aba===a.id?'on':''}${n?'':' vazia'}" data-act="proj-aba" data-aba="${esc(a.id)}">${esc(a.t)}${n?` <span class="ct">${n}</span>`:''}</button>`;}).join('')}</div>`;
   const aba=abas.find(a=>a.id===P.aba);
   return tabs+(P.aba==='geral'||!aba?planGeral(L,abas):planAba(L,aba,abas));
@@ -1346,7 +1351,8 @@ function drawerHTML(p){
     <div><dt>Responsáveis</dt><dd>${p.responsaveis.map(id=>esc(nome(id))).join(', ')||'—'}</dd></div>
     <div><dt>Assinatura</dt><dd class="num">${fd(p.datas.assinatura)}</dd></div>
     <div><dt>Evento</dt><dd class="num">${per}</dd></div>
-    <div><dt>${temPD(p)?'Pequenas Despesas':'Natureza'}</dt><dd>${temPD(p)?mesesPD(p).map(ym=>`${brl(valorPD(p,ym))} em ${MES3[+ym.slice(5)-1]}/${ym.slice(0,4)}`).join('<br>'):natsDoProjeto(p).map(n=>NATMAP[n].curto).join(', ')}</dd></div>
+    <div><dt>Natureza</dt><dd>${natsDoProjeto(p).map(n=>NATMAP[n].curto).join(', ')}</dd></div>
+    ${temPD(p)?`<div><dt>Pequenas Despesas</dt><dd>${mesesPD(p).map(ym=>`${brl(valorPD(p,ym))} em ${MES3[+ym.slice(5)-1]}/${ym.slice(0,4)}`).join('<br>')}</dd></div>`:''}
   </dl>
   <section class="dr-sec"><h3><span>Orçamento do projeto</span><span class="num">${brl2(tot)}</span></h3>
     <div class="bar thin">${NAT.map(x=>pn[x.id]?`<span style="width:${pn[x.id]/(tot||1)*100}%;background:${x.cor}"></span>`:'').join('')}</div>
@@ -1493,7 +1499,7 @@ VIEW_FN.novo=function(){
     <input type="month" data-rub="${i}" data-rf="periodo" value="${esc(r.periodo||'')}" aria-label="Período da rubrica">
     <input type="text" data-rub="${i}" data-rf="obs" value="${esc(r.obs)}" placeholder="Origem ou observação" aria-label="Origem ou observação">
     <input type="text" inputmode="decimal" class="money num" data-rub="${i}" data-rf="valor" value="${fmtInput(r.valor)}" placeholder="R$ 0,00" aria-label="Valor da rubrica">
-    <label class="pdck" title="Marque se esta rubrica for de Pequenas Despesas"><input type="checkbox" data-rub="${i}" data-rf="pd" ${r.pd?'checked':''}><span>Pequenas Despesas</span></label>
+    <label class="pdck" title="Marque se esta rubrica também conta no limite mensal de Pequenas Despesas, seja qual for a natureza"><input type="checkbox" data-rub="${i}" data-rf="pd" ${r.pd?'checked':''}><span>Pequena despesa</span></label>
     <button class="icon-btn" data-act="rub-del" data-i="${i}" ${d.rubricas.length<2?'disabled':''} aria-label="Remover rubrica">×</button>
     <div class="rub-pago"><label class="pgdl">Parcelas <input type="number" class="npar" min="1" max="36" step="1" data-rub="${i}" data-rf="nparc" value="${nParc(r)}" aria-label="Número de parcelas"></label>
       ${nParc(r)===1?`<label class="pgck"><input type="checkbox" data-rub="${i}" data-rf="pago" ${r.pago?'checked':''}><span>Pago</span></label>${r.pago?`<label class="pgdl">Data do pagamento (opcional) <input type="date" class="pgdt" data-rub="${i}" data-rf="dataPag" value="${esc(r.dataPag||'')}"></label>`:''}`:`<span class="hint" style="margin:0">Soma das parcelas: <b class="num${Math.abs(r.parcelas.reduce((a,q)=>a+(+q.valor||0),0)-(+r.valor||0))>0.005?'" style="color:var(--bad)':''}">${brl2(r.parcelas.reduce((a,q)=>a+(+q.valor||0),0))}</b> de ${brl2(r.valor)}</span>`}</div>
@@ -1529,7 +1535,7 @@ VIEW_FN.novo=function(){
       <div class="field"><label for="f-ini">Início do evento</label><input id="f-ini" type="date" data-f="datas.inicio" value="${esc(d.datas.inicio)}"></div>
       <div class="field"><label for="f-fim">Término do evento</label><input id="f-fim" type="date" data-f="datas.fim" value="${esc(d.datas.fim)}"></div>
     </div><div class="autohint" id="autohint">${autoHint(d)}</div></div></div>
-  <div class="form-sec"><div class="sec-t"><h3>Orçamento e rubricas</h3><p>Cada linha é uma fatia da verba, com natureza, localidade e período próprios. Ex.: patrocínio direto para SP e incentivado de cultura complementar para o RJ. Marque Pequenas Despesas na rubrica que entra nesse limite mensal.</p></div>
+  <div class="form-sec"><div class="sec-t"><h3>Orçamento e rubricas</h3><p>Cada linha é uma fatia da verba, com natureza, localidade e período próprios. Ex.: patrocínio direto para SP e incentivado de cultura complementar para o RJ. A natureza diz de onde vem a verba. Se a rubrica também for uma Pequena Despesa, marque a caixa dela, em qualquer natureza: ela continua na sua natureza e passa a contar no limite mensal.</p></div>
     <div><div class="rub-head"><span>Natureza da verba</span><span>Localidade</span><span>Período</span><span>Origem ou observação</span><span style="text-align:right">Valor</span><span></span><span></span></div>
     ${rubRows}<button class="btn sm" data-act="rub-add">+ Adicionar rubrica</button>
     <div class="rubsum" id="rubsum">${rubSum(d)}</div>
@@ -2338,7 +2344,7 @@ function relatorioGeral(){
   const months=[...Array(12)].map((_,i)=>`${ano}-${pad(i+1)}`);
   const byMes=months.map((ym,i)=>{const parts=NAT.map(x=>({v:rowsAll.filter(r=>r.mes===ym&&r.nat===x.id).reduce((a,r)=>a+r.v,0),c:mes&&ym!==mes?'color-mix(in srgb,'+x.cor+' 35%,var(--surface-2))':x.cor}));return{label:MES3[i],v:parts.reduce((a,p)=>a+p.v,0),parts};});
   const fora=rowsAll.filter(r=>!months.includes(r.mes)).reduce((a,r)=>a+r.v,0);
-  const pdM=months.map((ym,i)=>({label:MES3[i],v:pdMes(ym),c:'var(--n-promo)'}));
+  const pdM=months.map((ym,i)=>({label:MES3[i],v:pdMes(ym),c:'var(--azul)'}));
   const byResp={};pf.forEach(p=>p.responsaveis.forEach(id=>{byResp[id]=byResp[id]||{v:0,n:0};byResp[id].v+=valor(p);byResp[id].n++;}));
   const filtros=[mes&&fmes(mes),rf.nat&&NATMAP[rf.nat].nome,rf.dem,rf.uf,rf.resp&&nome(rf.resp),rf.etapa].filter(Boolean);
   const dems=[...new Set([...S.config.demandantes,...S.projetos.map(p=>p.demandante)])];
