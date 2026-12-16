@@ -518,6 +518,14 @@ a.btn{text-decoration:none}
 .rd-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 18px 16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
 .rd-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted);font-weight:600}
 .rd-card h3{margin:0;font-size:17px;line-height:1.3}
+.rd-th{position:relative;height:112px;margin:-18px -18px 4px;border-radius:calc(var(--r) - 1px) calc(var(--r) - 1px) 0 0;overflow:hidden;display:flex;align-items:center;gap:14px;padding:0 20px;color:#fff;background:linear-gradient(135deg,#232B5E,#141A3C)}
+.rd-th.case{background:linear-gradient(135deg,#2F43D9,#141A3C)}
+.rd-th.artigo{background:linear-gradient(135deg,#465EFF,#232B5E)}
+.rd-th svg{width:36px;height:36px;flex:none;color:#FCFC30}
+.rd-th span{min-width:0}
+.rd-th small{display:block;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.85}
+.rd-th b{display:block;font-size:16px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.rd-th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--surface-2)}
 .rd-orig{font-size:12.5px;color:var(--muted);font-style:italic;margin-top:-4px}
 .rd-res{margin:0;font-size:14px;color:var(--ink-2)}
 .rd-why{border-left:4px solid var(--amarelo);background:var(--surface-2);padding:9px 12px;border-radius:0 10px 10px 0;font-size:13.5px}
@@ -3769,6 +3777,18 @@ function rdNovosPendentes(){
 const urlOk=u=>/^https?:\/\/[^\s"'<>]+$/i.test(String(u||'').trim());
 const urlChave=u=>String(u||'').trim().toLowerCase().replace(/^https?:\/\/(www\.)?/,'').replace(/[#?].*$/,'').replace(/\/+$/,'');
 const rdTxt=(v,n)=>String(v==null?'':v).trim().slice(0,n);
+/* Imagem de capa (opcional): só endereço https; nunca é copiada, só carregada na hora de mostrar */
+const rdImgOk=u=>{u=String(u==null?'':u).trim();return u.length<=600&&/^https:\/\/[^\s"'<>\\]+$/i.test(u);};
+const RD_ICO={
+  case:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+  noticia:'<path d="M4 5h13v14H6a2 2 0 0 1-2-2V5zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7M7 16h4"/>',
+  artigo:'<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4zM5 17a3 3 0 0 1 3-3h10"/>'};
+/* O cartão do sistema sempre existe; a imagem, se houver, fica por cima e some sozinha se falhar */
+function rdThumb(x){
+  const t=RD_ICO[x.tipo]?x.tipo:'noticia';
+  const img=rdImgOk(x.imagem)?`<img src="${esc(String(x.imagem).trim())}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" onload="if(this.naturalWidth<160||this.naturalHeight<80)this.remove()">`:'';
+  return `<div class="rd-th ${t}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${RD_ICO[t]}</svg><span><small>${esc(RD_TIPOS[t])}</small><b>${esc(x.veiculo||'')}</b></span>${img}</div>`;
+}
 const rdPalavras=s=>String(s||'').split(/\s+/).filter(Boolean).length;
 function normRadar(x,id){
   x=x||{};
@@ -3776,7 +3796,7 @@ function normRadar(x,id){
   const extras=(Array.isArray(x.extras)?x.extras:[]).map(e=>({t:rdTxt(e&&e.t,120),u:rdTxt(e&&e.u,400)})).filter(e=>e.t&&urlOk(e.u)).slice(0,4);
   return{id:id||x.id||uid(),tipo:RD_TIPOS[x.tipo]?x.tipo:'noticia',titulo:rdTxt(x.titulo,200),tituloOriginal:rdTxt(x.tituloOriginal,250),veiculo:rdTxt(x.veiculo,120),url:rdTxt(x.url,400),
     idioma:RD_IDI[x.idioma]?x.idioma:'pt',pais:rdTxt(x.pais,40),data:rdTxt(x.data,10),autores:rdTxt(x.autores,200),resumo:rdTxt(x.resumo,1500),porQueImporta:rdTxt(x.porQueImporta,600),
-    trechoOriginal:rdTxt(x.trechoOriginal,200),trechoPt:rdTxt(x.trechoPt,200),tags,extras,
+    trechoOriginal:rdTxt(x.trechoOriginal,200),trechoPt:rdTxt(x.trechoPt,200),tags,extras,imagem:rdImgOk(x.imagem)?rdTxt(x.imagem,600):'',
     publicadoEm:x.publicadoEm||new Date().toISOString(),publicadoPor:x.publicadoPor||S.usuario};
 }
 function rdProblemas(x){
@@ -3835,6 +3855,7 @@ const RADAR_SEED=[
 function radarCard(x,g){
   const orig=x.idioma!=='pt';
   return `<article class="rd-card">
+    ${rdThumb(x)}
     <div class="rd-meta">${pill(x.tipo==='artigo'?'pd':x.tipo==='case'?'ok':'neutral',RD_TIPOS[x.tipo])}<span>${esc(x.veiculo)}</span>${x.data?`<span>· ${esc(rdData(x.data))}</span>`:''}${orig?`<span>· original em ${esc(RD_IDI[x.idioma].toLowerCase())}</span>`:''}</div>
     <h3>${esc(x.titulo)}</h3>
     ${orig&&x.tituloOriginal?`<div class="rd-orig" lang="${esc(x.idioma)}">${esc(x.tituloOriginal)}</div>`:''}
@@ -3905,6 +3926,7 @@ function modalRadar(m){
         ${campo('rd-data','Data (AAAA-MM-DD, AAAA-MM ou só o ano)',x.data||'')}
       </div>
       ${campo('rd-url','Link do original (https://…)',x.url||'')}
+      ${campo('rd-img','Imagem de capa (opcional, endereço https://…)',x.imagem||'','Se ficar vazio, ou se a imagem falhar, aparece o cartão do sistema')}
       ${campo('rd-autores','Autores (para artigos)',x.autores||'')}
       <div class="field"><label for="rd-resumo">Resumo em português</label><textarea id="rd-resumo" rows="4">${esc(x.resumo||'')}</textarea></div>
       <div class="field"><label for="rd-why">Por que importa para a BB Asset</label><textarea id="rd-why" rows="2">${esc(x.porQueImporta||'')}</textarea></div>
@@ -3945,10 +3967,10 @@ Object.assign(ACT,{
   'rd-edit':t=>{if(!podeRadar())return;UI.modal={type:'rd-novo',id:t.dataset.id};renderOverlay();},
   'rd-salvar':()=>{
     if(!podeRadar())return;const v=id=>($('#'+id)||{}).value||'';
-    const x=normRadar({tipo:v('rd-tipo'),idioma:v('rd-idioma'),titulo:v('rd-titulo'),tituloOriginal:v('rd-orig'),veiculo:v('rd-veiculo'),data:v('rd-data'),url:v('rd-url'),autores:v('rd-autores'),
+    const x=normRadar({tipo:v('rd-tipo'),idioma:v('rd-idioma'),titulo:v('rd-titulo'),tituloOriginal:v('rd-orig'),veiculo:v('rd-veiculo'),data:v('rd-data'),url:v('rd-url'),imagem:v('rd-img'),autores:v('rd-autores'),
       resumo:v('rd-resumo'),porQueImporta:v('rd-why'),trechoOriginal:v('rd-tro'),trechoPt:v('rd-trp'),tags:v('rd-tags')},UI.modal.id||uid());
     const ant=UI.modal.id?S.radar.find(y=>y.id===UI.modal.id):null;
-    const pr=rdProblemas(x);if(pr.length){const e=$('#rd-err');e.hidden=false;e.textContent='Corrija antes de salvar: '+pr.join('; ')+'.';return;}
+    const pr=rdProblemas(x);if(v('rd-img').trim()&&!x.imagem)pr.push('o endereço da imagem precisa começar com https:// (ou deixe em branco)');if(pr.length){const e=$('#rd-err');e.hidden=false;e.textContent='Corrija antes de salvar: '+pr.join('; ')+'.';return;}
     if(ant){x.extras=ant.extras||[];x.publicadoEm=ant.publicadoEm;x.publicadoPor=ant.publicadoPor;if(!$('#rd-pais')){x.pais=ant.pais||'';}S.radar=S.radar.map(y=>y.id===x.id?x:y);}
     else S.radar.push(x);
     UI.modal=null;persist();render();toast(ant?'Item atualizado':'Item publicado no Radar');},
