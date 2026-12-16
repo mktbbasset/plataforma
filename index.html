@@ -3752,6 +3752,20 @@ $('#logo-file').addEventListener('change',e=>{const f=e.target.files[0];e.target
 const RD_TIPOS={case:'Case',noticia:'Notícia',artigo:'Artigo acadêmico'};
 const RD_IDI={pt:'Português',en:'Inglês',es:'Espanhol',fr:'Francês',outro:'Outro idioma'};
 const RD={f:{tipo:'',q:''}};
+/* Pacote semanal: a tarefa de segunda grava radar-pendente.json no site; aqui ele só é lido e oferecido para revisão. Nada é publicado sem o clique da gestão. */
+RD.pend=null;
+function rdBuscarPendente(){
+  if(RD._b||location.protocol==='file:')return;RD._b=true;
+  fetch('radar-pendente.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():Promise.reject(new Error('sem arquivo'))).then(txt=>{
+    const r=rdParse(txt);RD.pend=r.prev?{txt}:null;
+    if(RD.pend&&UI.view==='radar'&&podeRadar()&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches('#view input,#view textarea,#view select')))renderView();
+  }).catch(()=>{RD.pend=null;});
+}
+function rdNovosPendentes(){
+  if(!RD.pend||!RD.pend.txt)return[];
+  const r=rdParse(RD.pend.txt);
+  return r.prev?r.prev.filter(o=>!o.dup&&!o.pr.length):[];
+}
 const urlOk=u=>/^https?:\/\/[^\s"'<>]+$/i.test(String(u||'').trim());
 const urlChave=u=>String(u||'').trim().toLowerCase().replace(/^https?:\/\/(www\.)?/,'').replace(/[#?].*$/,'').replace(/\/+$/,'');
 const rdTxt=(v,n)=>String(v==null?'':v).trim().slice(0,n);
@@ -3854,8 +3868,10 @@ function radarCorrigir(){
 }
 VIEW_FN.radar=function(){
   setTimeout(()=>{try{if(UI.view==='radar'&&radarCorrigir())render();}catch(e){console.error(e);}},0);
-  const g=podeRadar(),faltam=RADAR_SEED.filter(s=>!(S.radar||[]).some(x=>x.id===s.id)).length;
+  setTimeout(()=>{try{if(UI.view==='radar'&&podeRadar())rdBuscarPendente();}catch(e){console.error(e);}},0);
+  const g=podeRadar(),novosPend=g?rdNovosPendentes():[],faltam=RADAR_SEED.filter(s=>!(S.radar||[]).some(x=>x.id===s.id)).length;
   return `${CLOUD&&SIS.radarSemRegra?`<div class="err" style="margin-bottom:14px">As regras de segurança do Firestore ainda não incluem o Radar. ${g?'Cole o arquivo firestore.rules da versão 2.2 no console do Firebase (Firestore Database > Regras) e publique. Seus dados continuam seguros.':'Peça à gestão para atualizar as regras do Firestore.'}</div>`:''}
+  ${novosPend.length?`<div class="card" style="margin-bottom:14px;border-left:4px solid var(--azul);display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Chegou o pacote da semana</b><div class="hint" style="margin-top:2px">${novosPend.length} ${novosPend.length>1?'itens novos esperam':'item novo espera'} a sua revisão. Nada entra no Radar sem você publicar.</div></div><button class="btn primary" data-act="rd-revisar">Revisar itens</button></div>`:''}
   <div class="rd-bar">
     <div class="rd-chips" role="group" aria-label="Tipo de conteúdo">${[['','Tudo'],['case','Cases'],['noticia','Notícias'],['artigo','Artigos acadêmicos']].map(([v,l])=>`<button class="rd-chip${RD.f.tipo===v?' on':''}" data-act="rd-tipo" data-v="${v}">${l}</button>`).join('')}</div>
     <input type="search" id="rd-q" data-rdq placeholder="Buscar por tema, marca ou veículo" value="${esc(RD.f.q)}" aria-label="Buscar no Radar" style="max-width:320px">
@@ -3904,7 +3920,7 @@ function modalRadar(m){
     const pv=m.prev;
     return `<div class="overlay center" data-act="close-overlay"><div class="modal" role="dialog" aria-modal="true" aria-label="Importar pacote do Radar" style="width:min(760px,100%)">
       <h2>Importar pacote do Radar</h2>
-      <p class="muted" style="margin:0 0 12px">Cole aqui o pacote semanal (texto em formato JSON). Você confere os itens antes de publicar. Itens com o mesmo link de um que já está no Radar vêm desmarcados.</p>
+      <p class="muted" style="margin:0 0 12px">${pv?'Estes são os itens do pacote. Marque os que quer publicar no Radar. Itens com o mesmo link de um que já está no Radar vêm desmarcados.':'Cole aqui o pacote semanal (texto em formato JSON). Você confere os itens antes de publicar. Itens com o mesmo link de um que já está no Radar vêm desmarcados.'}</p>
       ${m.err?`<div class="err">${esc(m.err)}</div>`:''}
       ${pv?`<div class="rd-prev">${pv.map((o,i)=>`<label class="rd-prev-i${o.pr.length||o.dup?' off':''}"><input type="checkbox" data-act="rd-pick" data-i="${i}" ${o.on?'checked':''} ${o.pr.length?'disabled':''}>
         <span><b>${esc(o.x.titulo||'(sem título)')}</b><small>${esc(RD_TIPOS[o.x.tipo])} · ${esc(o.x.veiculo||'sem fonte')}${o.dup?' · já está no Radar':''}</small>${o.pr.length?`<small style="color:var(--bad)">Não pode ser publicado: ${esc(o.pr.join('; '))}</small>`:''}</span></label>`).join('')}</div>
@@ -3941,6 +3957,7 @@ Object.assign(ACT,{
     const t0=Date.now();falt.forEach((s,i)=>S.radar.push(normRadar(Object.assign({},s,{publicadoEm:new Date(t0-i*1000).toISOString()}),s.id)));
     persist();render();toast(`${falt.length} ${falt.length>1?'itens publicados':'item publicado'} no Radar`);},
   'rd-import':()=>{if(!podeRadar())return;UI.modal={type:'rd-import',txt:'',prev:null,err:''};renderOverlay();},
+  'rd-revisar':()=>{if(!podeRadar()||!RD.pend)return;const r=rdParse(RD.pend.txt);UI.modal={type:'rd-import',txt:RD.pend.txt,prev:r.prev||null,err:r.err||''};renderOverlay();},
   'rd-conferir':()=>{const txt=($('#rd-pack')||{}).value||'';const r=rdParse(txt);UI.modal={type:'rd-import',txt,prev:r.prev||null,err:r.err||''};renderOverlay();},
   'rd-pick':t=>{const o=UI.modal&&UI.modal.prev&&UI.modal.prev[+t.dataset.i];if(o)o.on=t.checked;},
   'rd-publicar':()=>{if(!podeRadar())return;const pv=(UI.modal&&UI.modal.prev||[]).filter(o=>o.on&&!o.pr.length);
