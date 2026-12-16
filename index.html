@@ -3783,10 +3783,16 @@ const RD_ICO={
   case:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
   noticia:'<path d="M4 5h13v14H6a2 2 0 0 1-2-2V5zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7M7 16h4"/>',
   artigo:'<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4zM5 17a3 3 0 0 1 3-3h10"/>'};
+/* Imagens de capa de itens que já estavam publicados, ligadas pelo link (conferidas em 16/12/2026; não alteram os dados salvos) */
+const RADAR_IMAGENS={
+  'meioemensagem.com.br/marketing/mercado-livre-renova-patrocinio-a-conmebol-ate-2030':'https://www.meioemensagem.com.br/wp-content/uploads/2026/11/fluminense-independiente-rivadavia-conmebol-cred-apaes-shutterstock-2831217767-1280x852-1.jpg',
+  'adsoftheworld.com/campaigns/rethink-reality':'https://www.adsoftheworld.com/rails/active_storage/blobs/redirect/eyJfcmFpbHMiOnsibWVzc2FnZSI6IkJBaHBBM1FLRkE9PSIsImV4cCI6bnVsbCwicHVyIjoiYmxvYl9pZCJ9fQ==--806b397d804f43c6cbb1271142ca93417e66326b/Screenshot%202026-12-03%20094840.jpg',
+  'thedrum.com/awards-case-study/standard-chartered-beat-brand-targets-by-mapping-formats-to-moments':'https://thedrum-media.imgix.net/thedrum-user-assets-prod/s3/images/original/CFAPTD6HO1NO9RY_NIYT_Optimisation_Final_Samsung_TV_Thumbnail-480x270-150dpi-1795452802.jpg?w=1280&ar=default&fit=crop&crop=faces&auto=format'};
 /* O cartão do sistema sempre existe; a imagem, se houver, fica por cima e some sozinha se falhar */
 function rdThumb(x){
   const t=RD_ICO[x.tipo]?x.tipo:'noticia';
-  const img=rdImgOk(x.imagem)?`<img src="${esc(String(x.imagem).trim())}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" onload="if(this.naturalWidth<160||this.naturalHeight<80)this.remove()">`:'';
+  const im=rdImgOk(x.imagem)?String(x.imagem).trim():(RADAR_IMAGENS[urlChave(x.url)]||'');
+  const img=rdImgOk(im)?`<img src="${esc(im)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" onload="if(this.naturalWidth<160||this.naturalHeight<80)this.remove()">`:'';
   return `<div class="rd-th ${t}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${RD_ICO[t]}</svg><span><small>${esc(RD_TIPOS[t])}</small><b>${esc(x.veiculo||'')}</b></span>${img}</div>`;
 }
 const rdPalavras=s=>String(s||'').split(/\s+/).filter(Boolean).length;
