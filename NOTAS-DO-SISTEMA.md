@@ -1,0 +1,59 @@
+# Notas do sistema "Promoção e patrocínio" (BB Asset)
+
+Última atualização: 16/12/2026. Este arquivo existe para que qualquer conversa nova com o Claude (ou qualquer pessoa) consiga retomar o trabalho sem depender da memória de uma conversa antiga. Não coloque senhas nem chaves aqui: o repositório é público.
+
+## O que é
+
+Um sistema web de uma página só (`index.html`, JavaScript puro, sem framework) para a equipe de marketing gerir projetos de promoção e patrocínio. Tem também a página pública de brindes (`brindes.html`), usada pela equipe e pelo formulário aberto ao público.
+
+Dono e pessoa que pede as mudanças: Paulo (analista de marketing da BB Asset). O Claude sobe as atualizações direto neste repositório quando Paulo pede.
+
+## Onde cada coisa fica
+
+- **Código:** este repositório, `mktbbasset/plataforma`, ramo `main`.
+- **Site no ar:** Vercel, projeto `mktbbasset`, endereço `mktbbasset.vercel.app`. Cada envio para o `main` publica sozinho, em 1 a 2 minutos.
+- **Dados e login:** Firebase, projeto `marketing-bb-asset` (Firestore + login por e-mail e senha). Os dados NÃO ficam no repositório.
+- **Projeto antigo:** o projeto `mktbbasset-antigo` no Vercel (conta anterior) ainda existe. A ideia é apagá-lo depois de 1 a 2 dias de uso normal do endereço novo.
+
+Outros arquivos no repositório (jogos de ativação, como Tourinho Turbo e Prodist Turbo, e uma versão antiga da gestão de projetos) não fazem parte do sistema principal.
+
+## Regras combinadas
+
+1. A etiqueta de versão (`VERSAO`) em `index.html` fica em `'2.7'` de propósito. Não mexer sem Paulo pedir.
+2. Quando uma mudança alterar as regras do Firestore, publicar as regras primeiro e só depois o HTML. O arquivo `firestore.rules` não está neste repositório (conferido em 16/12/2026); perguntar a Paulo onde está a cópia atual antes de mudar regras.
+3. Só enviar para o repositório com o "pode" explícito de Paulo, a cada vez.
+4. Ser sempre honesto sobre os testes: eles rodam no Playwright com um Firestore simulado (mock). NÃO são o emulador oficial do Google nem o Firebase real. Login e formulário público precisam ser testados por Paulo no site de verdade.
+5. Responder a Paulo em português do Brasil, em linguagem simples, sem jargão. Ele usa muito o celular. Textos longos em prosa, com títulos em negrito, não em caixa de código.
+6. Nunca inventar fatos, citações, livros, artigos, links ou dados.
+
+## Radar semanal (aba Radar)
+
+A aba reúne cases, notícias e artigos de marketing e marca, em português, com link para o original. Nada é publicado sem a revisão de Paulo.
+
+Como funciona toda semana:
+1. Toda segunda, 7h23 (São Paulo), a tarefa agendada "Radar semanal de marketing e marca" pesquisa 2 a 3 itens, lê as fontes e manda a Paulo um arquivo `radar-AAAA-MM-DD.json` e o mesmo conteúdo em um bloco de texto para copiar.
+2. Paulo copia o bloco, cola numa conversa com o Claude e escreve "sobe o radar".
+3. O Claude confere o JSON (válido, trecho literal de no máximo 14 palavras, links, itens repetidos), grava só o arquivo `radar-pendente.json` na raiz e envia para o `main`.
+4. Em 1 a 2 minutos, ao abrir a aba Radar, um gestor vê o aviso "Chegou o pacote da semana". Clica em "Revisar itens", escolhe e usa "Publicar selecionados".
+
+Por que o Claude sobe o arquivo e a tarefa agendada não: as tarefas agendadas não conseguem gravar neste repositório (o acesso é recusado). Isso foi testado em 15 e 16/12/2026. O envio funcionou a partir de uma conversa normal com o Claude. Em conversa nova, o acesso ao repositório ainda não foi testado: conferir antes de contar com ele.
+
+Plano B: o botão "Importar pacote da semana" na própria aba Radar aceita o arquivo ou o texto do JSON.
+
+Miniaturas: cada item sempre mostra um cartão do sistema (ícone, tipo e veículo). Se houver o campo `imagem` (endereço https) e ela carregar, a capa aparece por cima; se falhar, o cartão genérico continua. O sistema guarda só o endereço, nunca copia a imagem. As imagens pertencem aos veículos. A tarefa agendada deixa `imagem` vazio, porque não consegue conferir se carrega. Paulo pode colar um endereço pelo botão "Editar".
+
+No código (`index.html`): `normRadar`, `rdThumb`, `radarCard`, `modalRadar`, `rdParse`, `rdProblemas`; `RADAR_IMAGENS` guarda capas de itens antigos por link, sem gravar no Firestore.
+
+## Pendências conhecidas (16/12/2026)
+
+- Paulo testar o login e o formulário público de brindes no endereço novo.
+- Apagar o projeto antigo `mktbbasset-antigo` no Vercel depois de 1 a 2 dias de uso normal.
+- Decidir: desativar o GitHub Pages ou adicionar `mktbbasset.github.io` aos domínios autorizados do Firebase.
+- Manter os dois donos do Firebase até tudo estar verificado.
+- Pedido de TI para login com conta Microsoft: oferecido, sem decisão.
+- Erro "Acesso desativado" ao entrar com o avatar: não resolvido.
+- Recarregar a planilha de Indicadores 2026; a falha por tempo esgotado da rodada 4 nunca foi conferida de novo; carga do PAC com "Substituir tudo".
+
+## Como abrir uma conversa nova com o Claude
+
+Escreva algo como: "Vou mexer no sistema Promoção e patrocínio, repositório mktbbasset/plataforma. Leia o NOTAS-DO-SISTEMA.md primeiro e confira se você consegue enviar arquivos para o repositório." Se o acesso falhar, o Claude avisa e o trabalho segue com arquivos entregues a Paulo para ele subir à mão.
