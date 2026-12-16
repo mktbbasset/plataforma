@@ -99,6 +99,15 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .hero h1{font-size:28px;font-weight:800;margin:10px 0 6px;color:#fff}
 .hero p{margin:0;opacity:.85;max-width:56ch}
 .pull{margin-top:-34px}.hero-top+h1{margin-top:24px}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 4px}
+.chips-t{font-size:13px;font-weight:700;color:var(--ink-2);margin-right:2px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 13px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;min-height:38px}
+.chip b{font-weight:800;color:var(--muted)}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}.chip.on b{color:#fff;opacity:.85}
+.chip:focus-visible{outline:3px solid var(--azul);outline-offset:2px}
+.loc{display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:2px 9px;border-radius:999px;background:var(--azul-soft);color:var(--azul-ink);font-size:12.5px;font-weight:800;line-height:1.35}
+.loc svg{flex:none}
+.it .nm .loc{display:flex;width:fit-content;max-width:100%}
 .cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:10px}
 .it{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
 .it.sel{border-color:var(--azul);background:var(--azul-soft)}
@@ -486,7 +495,7 @@ async function removerOpcao(campo,valor){
 /* ======================================================================
    Parte 2: formulário aberto (sem login)
    ====================================================================== */
-const FORM={nome:'',setor:'',setorOutro:'',dep:'',depOutro:'',evento:'',pessoas:'',obs:'',ate:'',busca:'',cesta:{},carregando:true,erro:'',enviando:false,ok:null,hp:'',consAberta:false,consCod:'',consCarr:false,consRes:null,consErro:''};
+const FORM={nome:'',setor:'',setorOutro:'',dep:'',depOutro:'',evento:'',pessoas:'',obs:'',ate:'',busca:'',loc:'',cesta:{},carregando:true,erro:'',enviando:false,ok:null,hp:'',consAberta:false,consCod:'',consCarr:false,consRes:null,consErro:''};
 const PUB={vitrine:[],opcoes:null,config:{aberto:true,aviso:''}};
 const MAX_ITENS=8,MAX_QTD=500;
 
@@ -494,7 +503,7 @@ async function carregarPublico(){
   FORM.carregando=true;FORM.erro='';renderForm();
   try{
     const [v,l]=await Promise.all([F.getDocs(col('brindes_vitrine')),F.getDocs(col('brindes_listas'))]);
-    PUB.vitrine=v.docs.map(d=>({id:d.id,...d.data()})).filter(i=>i.ativo!==false).sort((a,b)=>ordPt(a.categoria||'',b.categoria||'')||ordPt(a.nome,b.nome));
+    PUB.vitrine=v.docs.map(d=>({id:d.id,...d.data()})).filter(i=>i.ativo!==false).sort((a,b)=>ordPt(a.nome,b.nome)||ordPt(a.local||'',b.local||''));
     l.docs.forEach(d=>{if(d.id==='opcoes')PUB.opcoes=d.data();if(d.id==='config'){PUB.config={aberto:true,aviso:'',...d.data()};definirLogoCfg(PUB.config.logo);}});
   }catch(e){console.error(e);FORM.erro=erroMsg(e);}
   FORM.carregando=false;renderForm();
@@ -513,18 +522,26 @@ function selecaoOpcao(campo,rot,lista,outroKey,valKey){
   </div>`;
 }
 
+const PIN='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.1-7-11.2A7 7 0 0 1 19 9.8C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.4"/></svg>';
+const locDe=i=>String(i.local||'').trim();
 function catalogoHTML(){
-  const q=semAc(FORM.busca),lista=PUB.vitrine.filter(i=>!q||semAc(i.nome+' '+(i.categoria||'')).includes(q));
+  const q=semAc(FORM.busca);
   if(!PUB.vitrine.length)return `<div class="empty">Ainda não há brindes cadastrados na vitrine.</div>`;
-  if(!lista.length)return `<div class="empty">Nenhum brinde encontrado para "${esc(FORM.busca)}".</div>`;
-  const cats=[...new Set(lista.map(i=>i.categoria||'Outros'))];
-  return cats.map(c=>`<h3 style="margin:16px 0 0;font-size:14px;color:var(--ink-2)">${esc(c)}</h3><div class="cat-grid">${
-    lista.filter(i=>(i.categoria||'Outros')===c).map(i=>{
-      const sem=i.status==='esgotado',q=FORM.cesta[i.id]||0,temFoto=PUB.vitrine.some(x=>fotoValida(x.foto));
+  const locais=[...new Set(PUB.vitrine.map(locDe).filter(Boolean))].sort(ordPt);
+  if(FORM.loc&&!locais.includes(FORM.loc))FORM.loc='';
+  const porBusca=PUB.vitrine.filter(i=>!q||semAc(i.nome+' '+(i.categoria||'')+' '+locDe(i)).includes(q));
+  const lista=porBusca.filter(i=>!FORM.loc||locDe(i)===FORM.loc);
+  const chips=locais.length>1?`<div class="chips" role="group" aria-label="Filtrar por local"><span class="chips-t">Onde está:</span><button type="button" class="chip${FORM.loc?'':' on'}" data-act="loc" data-v="" aria-pressed="${FORM.loc?'false':'true'}">Todos <b>${porBusca.length}</b></button>${locais.map(l=>`<button type="button" class="chip${FORM.loc===l?' on':''}" data-act="loc" data-v="${esc(l)}" aria-pressed="${FORM.loc===l?'true':'false'}">${PIN}${esc(l)} <b>${porBusca.filter(i=>locDe(i)===l).length}</b></button>`).join('')}</div>`:'';
+  if(!lista.length)return chips+`<div class="empty">${FORM.busca?`Nenhum brinde encontrado para "${esc(FORM.busca)}"${FORM.loc?` em ${esc(FORM.loc)}`:''}.`:`Nenhum brinde disponível em ${esc(FORM.loc)}.`}</div>`;
+  const temFoto=PUB.vitrine.some(x=>fotoValida(x.foto));
+  return chips+`<div class="cat-grid">${lista.map(i=>{
+      const sem=i.status==='esgotado',q=FORM.cesta[i.id]||0,l=locDe(i);
       const thumb=fotoValida(i.foto)?`<button type="button" class="thumb" data-act="zoom" data-id="${i.id}" aria-label="Ampliar a foto de ${esc(i.nome)}"><img src="${i.foto}" alt="" loading="lazy"></button>`:(temFoto?`<span class="thumb vazio" aria-hidden="true">${esc((i.nome||'?').trim().charAt(0).toUpperCase())}</span>`:'');
-      return `<div class="it${q?' sel':''}${sem?' off':''}">${thumb}<div class="nm">${esc(i.nome)}${sem?'<small>Sem estoque no momento</small>':(i.status==='pouco'?'<small><span class="pill warn">Estoque baixo</span></small>':'')}</div>
-        ${sem?'':(q?`<div class="step"><button type="button" data-act="mais" data-id="${i.id}" data-d="-1" aria-label="Menos uma unidade de ${esc(i.nome)}">−</button><input type="number" min="1" max="${MAX_QTD}" value="${q}" data-qtd="${i.id}" aria-label="Quantidade de ${esc(i.nome)}"><button type="button" data-act="mais" data-id="${i.id}" data-d="1" aria-label="Mais uma unidade de ${esc(i.nome)}">+</button></div>`
-          :`<button type="button" class="btn sm" data-act="add" data-id="${i.id}">Pedir</button>`)}</div>`;}).join('')}</div>`).join('');
+      const loc=l?`<span class="loc" title="Este brinde está em ${esc(l)}">${PIN}${esc(l)}</span>`:'';
+      const rot=`${esc(i.nome)}${l?`, em ${esc(l)}`:''}`;
+      return `<div class="it${q?' sel':''}${sem?' off':''}">${thumb}<div class="nm">${esc(i.nome)}${loc}${sem?'<small>Sem estoque no momento</small>':(i.status==='pouco'?'<small><span class="pill warn">Estoque baixo</span></small>':'')}</div>
+        ${sem?'':(q?`<div class="step"><button type="button" data-act="mais" data-id="${i.id}" data-d="-1" aria-label="Menos uma unidade de ${rot}">−</button><input type="number" min="1" max="${MAX_QTD}" value="${q}" data-qtd="${i.id}" aria-label="Quantidade de ${rot}"><button type="button" data-act="mais" data-id="${i.id}" data-d="1" aria-label="Mais uma unidade de ${rot}">+</button></div>`
+          :`<button type="button" class="btn sm" data-act="add" data-id="${i.id}" aria-label="Pedir ${rot}">Pedir</button>`)}</div>`;}).join('')}</div>`;
 }
 function barraCesta(){
   const n=nCesta();
@@ -643,7 +660,7 @@ async function enviarPedido(){
   let ult=0;try{ult=+localStorage.getItem('bb-brindes-ultimo')||0;}catch(e){}
   if(Date.now()-ult<20000){er.textContent='Aguarde alguns segundos antes de enviar outro pedido.';er.style.display='block';return;}
   FORM.enviando=true;$('#f-enviar').disabled=true;$('#f-enviar').textContent='Enviando…';
-  const cod=novoCod(),itens=Object.entries(FORM.cesta).map(([id,qtd])=>{const it=PUB.vitrine.find(x=>x.id===id);return {id,nome:String((it&&it.nome)||'').slice(0,120),qtd};});
+  const cod=novoCod(),itens=Object.entries(FORM.cesta).map(([id,qtd])=>{const it=PUB.vitrine.find(x=>x.id===id),l=it?locDe(it):'',suf=l?` (${l})`:'';return {id,nome:(String((it&&it.nome)||'').slice(0,Math.max(1,120-suf.length))+suf).slice(0,120),qtd};});
   const dados={cod,nome:FORM.nome.trim(),setor:v.setor,dependencia:v.dep,itens,status:'novo',criadoEm:F.serverTimestamp(),origem:'form'};
   if(v.setorNovo)dados.setorNovo=true;
   if(v.depNova)dados.depNova=true;
@@ -672,6 +689,7 @@ function ligarForm(){
     const a=t.dataset.act,id=t.dataset.id;
     if(a==='add'){if(nCesta()>=MAX_ITENS){toast(`No máximo ${MAX_ITENS} tipos de brinde por pedido`);return;}FORM.cesta[id]=1;$('#cat').innerHTML=catalogoHTML();$('#f-resumo').innerHTML=barraCesta();}
     else if(a==='mais'){const q=(FORM.cesta[id]||0)+(parseInt(t.dataset.d,10)||0);if(q<=0)delete FORM.cesta[id];else FORM.cesta[id]=Math.min(q,MAX_QTD);$('#cat').innerHTML=catalogoHTML();$('#f-resumo').innerHTML=barraCesta();}
+    else if(a==='loc'){FORM.loc=t.dataset.v||'';$('#cat').innerHTML=catalogoHTML();}
     else if(a==='abrir-cons'){FORM.consAberta=true;FORM.consRes=null;FORM.consErro='';if(t.dataset.cod){FORM.consCod=t.dataset.cod;FORM.consAberta=true;consultarPedido();}else{FORM.consCod=FORM.consCod||FORM.ok||codsSalvos()[0]||'';renderForm();}window.scrollTo(0,0);}
     else if(a==='fechar-cons'){FORM.consAberta=false;renderForm();window.scrollTo(0,0);}
     else if(a==='outro'){zerarForm();renderForm();window.scrollTo(0,0);}
@@ -917,14 +935,14 @@ function modalSimples({titulo,texto,campos,botao,perigo,onOk}){
 /* ======================================================================
    Parte 4: estoque, inventário e movimentações
    ====================================================================== */
-const ES={q:'',cat:'',baixo:false,arq:false};
+const ES={q:'',cat:'',loc:'',baixo:false,arq:false};
 const INV={aberto:false,base:{},cont:{},ini:0,q:''};
 const MV={tipo:'',q:'',sel:new Set()};
 
 function itensFiltrados(){
   const q=semAc(ES.q);
-  return S.itens.filter(i=>(ES.arq?true:ITEM_ATIVO(i))&&(!ES.cat||(i.categoria||'')===ES.cat)&&(!ES.baixo||statusDe(i.qtd)!=='ok')
-    &&(!q||semAc(i.nome+' '+(i.categoria||'')+' '+(i.local||'')).includes(q))).sort((a,b)=>ordPt(a.categoria||'',b.categoria||'')||ordPt(a.nome,b.nome));
+  return S.itens.filter(i=>(ES.arq?true:ITEM_ATIVO(i))&&(!ES.cat||(i.categoria||'')===ES.cat)&&(!ES.loc||(i.local||'')===ES.loc)&&(!ES.baixo||statusDe(i.qtd)!=='ok')
+    &&(!q||semAc(i.nome+' '+(i.categoria||'')+' '+(i.local||'')).includes(q))).sort((a,b)=>ordPt(a.nome,b.nome)||ordPt(a.local||'',b.local||''));
 }
 function pillSit(i){
   if(!ITEM_ATIVO(i))return '<span class="pill neutral">Arquivado</span>';
@@ -932,11 +950,12 @@ function pillSit(i){
 }
 function viewEstoque(){
   const at=S.itens.filter(ITEM_ATIVO),un=at.reduce((a,i)=>a+(i.qtd||0),0),baixos=at.filter(i=>statusDe(i.qtd)==='pouco').length,zero=at.filter(i=>i.qtd<=0).length;
-  const cats=[...new Set(S.itens.map(i=>i.categoria||'').filter(Boolean))].sort(ordPt);
+  const cats=[...new Set(S.itens.map(i=>i.categoria||'').filter(Boolean))].sort(ordPt),locs=[...new Set(S.itens.map(i=>String(i.local||'').trim()).filter(Boolean))].sort(ordPt);
   return `<div class="kpis"><div class="kpi"><b class="num">${nf(at.length)}</b><span>tipos de brinde</span></div><div class="kpi"><b class="num">${nf(un)}</b><span>unidades em estoque</span></div>
     <div class="kpi"><b class="num">${nf(baixos)}</b><span>com estoque baixo (menos de ${nf(LIMITE_BAIXO)})</span></div><div class="kpi"><b class="num">${nf(zero)}</b><span>esgotados</span></div></div>
     <div class="card"><div class="row" style="margin-bottom:12px"><input type="search" data-busca="est" placeholder="Buscar brinde, categoria ou local…" value="${esc(ES.q)}" style="max-width:300px" aria-label="Buscar brinde">
       <select data-es="cat" style="width:auto" aria-label="Categoria"><option value="">Todas as categorias</option>${cats.map(c=>`<option${ES.cat===c?' selected':''}>${esc(c)}</option>`).join('')}</select>
+      <select data-es="loc" style="width:auto" aria-label="Local"><option value="">Todos os locais</option>${locs.map(c=>`<option${ES.loc===c?' selected':''}>${esc(c)}</option>`).join('')}</select>
       <label class="row" style="gap:6px"><input type="checkbox" data-es="baixo"${ES.baixo?' checked':''}> Só baixo estoque</label>
       ${ehGestor()?`<label class="row" style="gap:6px"><input type="checkbox" data-es="arq"${ES.arq?' checked':''}> Mostrar arquivados</label>`:''}
       <span style="flex:1"></span>
@@ -947,8 +966,8 @@ function viewEstoque(){
 function tabelaEstoque(){
   const l=itensFiltrados();
   if(!l.length)return `<div class="empty">${S.itens.length?'Nenhum brinde com este filtro.':(ehGestor()?'Estoque vazio. Use "Novo brinde" ou "Colar lista…" para cadastrar o que já existe na sala de brindes.':'Estoque vazio. A gestão ainda não cadastrou os brindes.')}</div>`;
-  return `<table class="tbl"><thead><tr><th>Brinde</th><th>Categoria</th><th>Local</th><th class="r">Qtd</th><th>Situação</th><th></th></tr></thead><tbody>${l.map(i=>`<tr>
-    <td><div class="nmfoto">${fotoValida(i.foto)?`<img class="thumb-s" src="${i.foto}" alt="" loading="lazy">`:`<span class="thumb-s vazio" aria-hidden="true">${esc((i.nome||'?').trim().charAt(0).toUpperCase())}</span>`}<div><b>${esc(i.nome)}</b>${i.obs?`<div class="muted" style="font-size:12.5px">${esc(i.obs)}</div>`:''}</div></div></td><td>${esc(i.categoria||'')}</td><td>${esc(i.local||'')}</td>
+  return `<table class="tbl"><thead><tr><th>Brinde</th><th>Local</th><th>Categoria</th><th class="r">Qtd</th><th>Situação</th><th></th></tr></thead><tbody>${l.map(i=>`<tr>
+    <td><div class="nmfoto">${fotoValida(i.foto)?`<img class="thumb-s" src="${i.foto}" alt="" loading="lazy">`:`<span class="thumb-s vazio" aria-hidden="true">${esc((i.nome||'?').trim().charAt(0).toUpperCase())}</span>`}<div><b>${esc(i.nome)}</b>${i.obs?`<div class="muted" style="font-size:12.5px">${esc(i.obs)}</div>`:''}</div></div></td><td>${i.local?`<span class="loc">${PIN}${esc(i.local)}</span>`:''}</td><td>${esc(i.categoria||'')}</td>
     <td class="r num"><b>${nf(i.qtd)}</b></td><td>${pillSit(i)}</td>
     <td class="r"><div class="row" style="justify-content:flex-end;gap:6px">${ITEM_ATIVO(i)?`<button class="btn sm" data-act="entrada" data-id="${i.id}">+ Entrada</button>`:''}
       ${ehGestor()?`${ITEM_ATIVO(i)?`<button class="btn sm" data-act="ajustar" data-id="${i.id}">Ajustar</button>`:''}<button class="btn sm" data-act="editar" data-id="${i.id}">Editar</button><button class="btn sm" data-act="${ITEM_ATIVO(i)?'arquivar':'reativar'}" data-id="${i.id}">${ITEM_ATIVO(i)?'Arquivar':'Reativar'}</button>`:''}</div></td></tr>`).join('')}</tbody></table>`;
@@ -983,13 +1002,13 @@ async function salvarItem(id,btn){
       const it=itemPorId(id);
       const f=FT.mudou?{foto:FT.src||''}:{};
       b.update(dref('brindes_itens',id),{nome,categoria:cat,local:loc,obs,...f});
-      if(S.vitrine.some(v=>v.id===id))b.update(dref('brindes_vitrine',id),{nome,categoria:cat,status:statusDe(it.qtd),...f});
-      else if(it.ativo!==false)b.set(dref('brindes_vitrine',id),{nome,categoria:cat,status:statusDe(it.qtd),ativo:true,...(FT.mudou?(FT.src?{foto:FT.src}:{}):(fotoValida(it.foto)?{foto:it.foto}:{}))});
+      if(S.vitrine.some(v=>v.id===id))b.update(dref('brindes_vitrine',id),{nome,categoria:cat,local:loc,status:statusDe(it.qtd),...f});
+      else if(it.ativo!==false)b.set(dref('brindes_vitrine',id),{nome,categoria:cat,local:loc,status:statusDe(it.qtd),ativo:true,...(FT.mudou?(FT.src?{foto:FT.src}:{}):(fotoValida(it.foto)?{foto:it.foto}:{}))});
     }else{
       const nid=novoId('brindes_itens'),q=int0($('#i-qtd').value);
       const f=FT.src?{foto:FT.src}:{};
       b.set(dref('brindes_itens',nid),{nome,categoria:cat,local:loc,qtd:q,obs,ativo:true,criadoEm:agora(),atualizadoEm:agora(),...f});
-      b.set(dref('brindes_vitrine',nid),{nome,categoria:cat,status:statusDe(q),ativo:true,...f});
+      b.set(dref('brindes_vitrine',nid),{nome,categoria:cat,local:loc,status:statusDe(q),ativo:true,...f});
       if(q>0)b.set(dref('brindes_mov',novoId('brindes_mov')),{tipo:'entrada',itemId:nid,itemNome:nome,qtd:q,antes:0,depois:q,ref:'',cod:'',setor:'',dependencia:'',obs:'Saldo inicial',por:meuEmail(),em:agora()});
     }
     await b.commit();
@@ -1001,7 +1020,7 @@ async function salvarItem(id,btn){
 async function arquivarItem(id,ativo){
   const it=itemPorId(id);if(!it)return;
   const b=F.writeBatch(db);b.update(dref('brindes_itens',id),{ativo});
-  if(ativo)b.set(dref('brindes_vitrine',id),{nome:it.nome,categoria:it.categoria||'',status:statusDe(it.qtd),ativo:true,...(fotoValida(it.foto)?{foto:it.foto}:{})});else b.delete(dref('brindes_vitrine',id));
+  if(ativo)b.set(dref('brindes_vitrine',id),{nome:it.nome,categoria:it.categoria||'',local:it.local||'',status:statusDe(it.qtd),ativo:true,...(fotoValida(it.foto)?{foto:it.foto}:{})});else b.delete(dref('brindes_vitrine',id));
   await b.commit();toast(ativo?'Brinde reativado':'Brinde arquivado. Some do formulário, e o histórico fica.');
 }
 function modalEntrada(id){
@@ -1043,7 +1062,7 @@ async function colarOk(btn){
       const b=F.writeBatch(db);
       ok.slice(i,i+100).forEach(x=>{const nid=novoId('brindes_itens');
         b.set(dref('brindes_itens',nid),{...x,obs:'',ativo:true,criadoEm:agora(),atualizadoEm:agora()});
-        b.set(dref('brindes_vitrine',nid),{nome:x.nome,categoria:x.categoria,status:statusDe(x.qtd),ativo:true});
+        b.set(dref('brindes_vitrine',nid),{nome:x.nome,categoria:x.categoria,local:x.local||'',status:statusDe(x.qtd),ativo:true});
         if(x.qtd>0)b.set(dref('brindes_mov',novoId('brindes_mov')),{tipo:'entrada',itemId:nid,itemNome:x.nome,qtd:x.qtd,antes:0,depois:x.qtd,ref:'',cod:'',setor:'',dependencia:'',obs:'Saldo inicial (lista colada)',por:meuEmail(),em:agora()});});
       await b.commit();
     }
@@ -1250,9 +1269,9 @@ function viewCfg(){
 /* completo (botão em Configurações): refaz a vitrine a partir do estoque. Automático: só acerta a situação (baixo/ok/esgotado) de quem ficou diferente, nunca apaga nada */
 async function ressincronizarVitrine(auto){
   const ids=new Set(S.itens.filter(ITEM_ATIVO).map(i=>i.id));let ops=[];
-  S.itens.filter(ITEM_ATIVO).forEach(i=>{const v=S.vitrine.find(x=>x.id===i.id),dado={nome:i.nome,categoria:i.categoria||'',status:statusDe(i.qtd),ativo:true};if(fotoValida(i.foto))dado.foto=i.foto;
-    if(auto){if(v&&v.status!==dado.status)ops.push(b=>b.update(dref('brindes_vitrine',i.id),{status:dado.status}));return;}
-    if(!v||v.nome!==dado.nome||(v.categoria||'')!==dado.categoria||v.status!==dado.status||(v.foto||'')!==(dado.foto||''))ops.push(b=>b.set(dref('brindes_vitrine',i.id),dado));});
+  S.itens.filter(ITEM_ATIVO).forEach(i=>{const v=S.vitrine.find(x=>x.id===i.id),dado={nome:i.nome,categoria:i.categoria||'',local:i.local||'',status:statusDe(i.qtd),ativo:true};if(fotoValida(i.foto))dado.foto=i.foto;
+    if(auto){if(v&&(v.status!==dado.status||(v.local||'')!==dado.local))ops.push(b=>b.update(dref('brindes_vitrine',i.id),{status:dado.status,local:dado.local}));return;}
+    if(!v||v.nome!==dado.nome||(v.categoria||'')!==dado.categoria||(v.local||'')!==dado.local||v.status!==dado.status||(v.foto||'')!==(dado.foto||''))ops.push(b=>b.set(dref('brindes_vitrine',i.id),dado));});
   if(!auto)S.vitrine.filter(v=>!ids.has(v.id)).forEach(v=>ops.push(b=>b.delete(dref('brindes_vitrine',v.id))));
   for(let i=0;i<ops.length;i+=400){const b=F.writeBatch(db);ops.slice(i,i+400).forEach(f=>f(b));await b.commit();}
   return ops.length;
@@ -1355,7 +1374,7 @@ function ligarPainel(){
     if(MODO!=='painel')return;
     if(t.dataset.mvsel!==undefined){t.checked?MV.sel.add(t.dataset.mvsel):MV.sel.delete(t.dataset.mvsel);atualizarMvBotao();const h=$('[data-mvall]');if(h){const l=movsFiltrados();h.checked=!!l.length&&l.every(m=>MV.sel.has(m.id));}}
     else if(t.dataset.mvall!==undefined){movsFiltrados().forEach(m=>t.checked?MV.sel.add(m.id):MV.sel.delete(m.id));$('#lista-mov').innerHTML=tabelaMov();atualizarMvBotao();}
-    else if(t.dataset.es){if(t.dataset.es==='cat')ES.cat=t.value;else ES[t.dataset.es]=t.checked;renderPainel(true);}
+    else if(t.dataset.es){if(t.dataset.es==='cat'||t.dataset.es==='loc')ES[t.dataset.es]=t.value;else ES[t.dataset.es]=t.checked;renderPainel(true);}
     else if(t.dataset.mv){MV[t.dataset.mv]=t.value;renderPainel(true);}
   });
   document.addEventListener('submit',e=>{if(e.target.id==='lg'){e.preventDefault();entrar($('#lg-u').value,$('#lg-s').value);}});
