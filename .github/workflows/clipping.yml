@@ -1,0 +1,28 @@
+name: Clipping dos projetos
+on:
+  schedule:
+    - cron: '17 10,20 * * *'
+  workflow_dispatch:
+    inputs:
+      dias:
+        description: 'Quantos dias para tras buscar (3 = rotina; 190 = carga dos ultimos 6 meses)'
+        default: '3'
+concurrency:
+  group: clipping
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci --prefix clipping --no-audit --no-fund
+      - run: node clipping/robo.mjs --dias "$DIAS"
+        env:
+          DIAS: ${{ github.event.inputs.dias || '3' }}
+          FIREBASE_CLIPPING_KEY: ${{ secrets.FIREBASE_CLIPPING_KEY }}
