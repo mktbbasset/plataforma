@@ -1,0 +1,10 @@
+{
+  "name": "clipping-projetos",
+  "private": true,
+  "type": "module",
+  "description": "Robô do Clipping: busca notícias dos projetos do marketing e grava no Firestore.",
+  "dependencies": {
+    "fast-xml-parser": "^4.5.0",
+    "firebase-admin": "^12.7.0"
+  }
+}

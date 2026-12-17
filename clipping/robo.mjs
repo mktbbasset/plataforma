@@ -1,0 +1,159 @@
+/* Robô do Clipping dos projetos (BB Asset, marketing).
+   Lê os projetos cadastrados no Firestore, busca cada um no Google Notícias (feed RSS público)
+   e grava as notícias novas na coleção "clipping". Roda no GitHub Actions, 2 vezes por dia.
+   Uso:  node clipping/robo.mjs --dias 3     (rotina)
+         node clipping/robo.mjs --dias 190   (carga dos últimos 6 meses) */
+import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { XMLParser } from 'fast-xml-parser';
+
+const DIA = 864e5;
+const LIMITE_FEED = 95;          // o feed devolve no máximo ~100 itens por busca; perto disso, dividimos o período
+const JANELA_MAX = 31;           // dias por busca, na carga retroativa
+const PAUSA_MS = 1500;           // espera entre buscas, para não sobrecarregar o Google
+
+const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const brt = ms => new Date(ms - 3 * 3600e3).toISOString().slice(0, 10);   // data no horário de Brasília
+const dormir = ms => new Promise(r => setTimeout(r, ms));
+
+/* Texto de busca de um projeto: campo "termosClipping" (lista), se existir; senão o nome, sem ano e sem parênteses */
+export function termosDoProjeto(p) {
+  const extra = Array.isArray(p.termosClipping) ? p.termosClipping.map(x => String(x || '').trim()).filter(x => x.length >= 4) : [];
+  if (extra.length) return [...new Set(extra)];
+  const nome = String(p.nome || '').replace(/\([^)]*\)/g, ' ').replace(/\b20\d{2}\b/g, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, '').trim();
+  return nome.length >= 4 ? [nome] : [];
+}
+
+/* Projetos que entram na busca: os do ano e os que terminaram dentro do período buscado */
+export function projetosParaBuscar(docs, agoraMs, dias) {
+  const hoje = brt(agoraMs), ano = +hoje.slice(0, 4), corte = brt(agoraMs - dias * DIA);
+  return docs.filter(p => {
+    if (!String(p.nome || '').trim()) return false;
+    const fim = String((p.datas && p.datas.fim) || '');
+    return Number(p.ano) === ano || (fim && fim >= corte);
+  });
+}
+
+export function urlDoFeed(termo, de, ate) {
+  const q = `"${termo.replace(/"/g, '')}" after:${de} before:${ate}`;
+  return 'https://news.google.com/rss/search?q=' + encodeURIComponent(q) + '&hl=pt-BR&gl=BR&ceid=BR:pt-419';
+}
+
+export function lerFeed(xml) {
+  const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_', textNodeName: '#text', processEntities: true });
+  const j = parser.parse(xml);
+  let it = j && j.rss && j.rss.channel && j.rss.channel.item;
+  if (!it) return [];
+  if (!Array.isArray(it)) it = [it];
+  return it.map(x => {
+    const src = x.source && typeof x.source === 'object' ? String(x.source['#text'] || '').trim() : String(x.source || '').trim();
+    const srcUrl = x.source && typeof x.source === 'object' ? String(x.source['@_url'] || '') : '';
+    let titulo = String(x.title || '').trim();
+    if (src && titulo.endsWith(' - ' + src)) titulo = titulo.slice(0, -(src.length + 3)).trim();
+    const ms = Date.parse(x.pubDate);
+    return { titulo, veiculo: src, veiculoUrl: srcUrl, link: String(x.link || '').trim(), ms: isNaN(ms) ? null : ms };
+  }).filter(x => x.titulo && /^https?:\/\//.test(x.link) && x.ms);
+}
+
+export function idDoItem(projetoId, titulo, veiculo) {
+  return crypto.createHash('sha1').update(projetoId + '|' + semAcento(titulo) + '|' + semAcento(veiculo)).digest('hex').slice(0, 24);
+}
+
+async function baixar(url, fetchFn, tentativas = 3) {
+  let ultimo;
+  for (let i = 0; i < tentativas; i++) {
+    try {
+      const r = await fetchFn(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ClippingBBAsset/1.0)', 'Accept-Language': 'pt-BR' } });
+      if (r.ok) return await r.text();
+      ultimo = new Error('HTTP ' + r.status);
+      if (![429, 500, 502, 503, 504].includes(r.status)) break;
+    } catch (e) { ultimo = e; }
+    await dormir(PAUSA_MS * (i + 2) * 2);
+  }
+  throw ultimo;
+}
+
+/* Busca um termo entre duas datas (YYYY-MM-DD). Se o feed vier cheio, divide o período ao meio. */
+export async function buscarTermo(termo, de, ate, ctx) {
+  const xml = await baixar(urlDoFeed(termo, de, ate), ctx.fetchFn);
+  ctx.buscas++;
+  const itens = lerFeed(xml);
+  const span = Math.round((Date.parse(ate) - Date.parse(de)) / DIA);
+  if (itens.length >= LIMITE_FEED && span > 3) {
+    const meio = brt(Date.parse(de) + Math.floor(span / 2) * DIA + 3 * 3600e3);
+    await dormir(ctx.pausa);
+    const a = await buscarTermo(termo, de, meio, ctx);
+    await dormir(ctx.pausa);
+    const b = await buscarTermo(termo, meio, ate, ctx);
+    return a.concat(b);
+  }
+  if (itens.length >= LIMITE_FEED) ctx.truncadas.push(`${termo} ${de}..${ate}`);
+  return itens;
+}
+
+export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 3, pausa = PAUSA_MS, log = console.log }) {
+  dias = Math.max(1, Math.min(400, Math.floor(dias) || 3));
+  const snap = await db.collection('projetos').get();
+  const projetos = projetosParaBuscar(snap.docs.map(d => Object.assign({ id: d.id }, d.data())), agoraMs, dias);
+  const ctx = { fetchFn, pausa, buscas: 0, truncadas: [] };
+  const inicio = brt(agoraMs - dias * DIA), fimJanela = brt(agoraMs + DIA);
+  const achados = new Map();
+  let erros = 0, termosTotal = 0;
+
+  for (const p of projetos) {
+    for (const termo of termosDoProjeto(p)) {
+      termosTotal++;
+      let de = inicio;
+      try {
+        while (de < fimJanela) {
+          let ate = brt(Date.parse(de) + JANELA_MAX * DIA + 3 * 3600e3);
+          if (ate > fimJanela) ate = fimJanela;
+          const lista = await buscarTermo(termo, de, ate, ctx);
+          for (const it of lista) {
+            const dia = brt(it.ms);
+            if (dia < inicio) continue;
+            const id = idDoItem(p.id, it.titulo, it.veiculo);
+            if (!achados.has(id)) achados.set(id, { id, projetoId: p.id, projetoNome: String(p.nome), termo, titulo: it.titulo, veiculo: it.veiculo, veiculoUrl: it.veiculoUrl, link: it.link, data: dia, publicadoEm: new Date(it.ms).toISOString() });
+          }
+          de = ate;
+          await dormir(pausa);
+        }
+      } catch (e) { erros++; log(`Falha ao buscar "${termo}": ${e.message}`); }
+    }
+  }
+
+  /* grava só o que ainda não existe */
+  const ids = [...achados.keys()];
+  const existentes = new Set();
+  for (let i = 0; i < ids.length; i += 300) {
+    const refs = ids.slice(i, i + 300).map(id => db.collection('clipping').doc(id));
+    const docs = await db.getAll(...refs);
+    docs.forEach(d => { if (d.exists) existentes.add(d.id); });
+  }
+  const novos = ids.filter(id => !existentes.has(id));
+  const agoraISO = new Date(agoraMs).toISOString();
+  for (let i = 0; i < novos.length; i += 400) {
+    const b = db.batch();
+    novos.slice(i, i + 400).forEach(id => { const { id: _, ...resto } = achados.get(id); b.create(db.collection('clipping').doc(id), Object.assign(resto, { encontradoEm: agoraISO })); });
+    await b.commit();
+  }
+
+  const status = { ultimaRodada: agoraISO, modo: dias > 7 ? 'retroativa' : 'rotina', dias, projetos: projetos.length, termos: termosTotal, buscas: ctx.buscas, erros, encontrados: ids.length, novos: novos.length, periodoTruncado: ctx.truncadas.slice(0, 20) };
+  await db.collection('clipping_meta').doc('status').set(status, { merge: true });
+  log(`Projetos buscados: ${projetos.length}. Buscas: ${ctx.buscas}. Encontrados: ${ids.length}. Novos: ${novos.length}. Falhas: ${erros}.`);
+  return Object.assign({ projetosNomes: projetos.map(p => p.nome) }, status);
+}
+
+/* execução direta (GitHub Actions) */
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const i = process.argv.indexOf('--dias');
+  const dias = i > 0 ? parseInt(process.argv[i + 1], 10) : 3;
+  if (!Number.isInteger(dias) || dias < 1 || dias > 400) { console.error('Valor de --dias inválido (1 a 400).'); process.exit(2); }
+  const chave = process.env.FIREBASE_CLIPPING_KEY;
+  if (!chave) { console.error('Falta o segredo FIREBASE_CLIPPING_KEY.'); process.exit(2); }
+  const { initializeApp, cert } = await import('firebase-admin/app');
+  const { getFirestore } = await import('firebase-admin/firestore');
+  initializeApp({ credential: cert(JSON.parse(chave)) });
+  const r = await rodar({ db: getFirestore(), dias });
+  if (r.erros > 0 && r.erros >= r.termos) { console.error('Todas as buscas falharam.'); process.exit(1); }
+}

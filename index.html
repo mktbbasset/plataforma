@@ -523,6 +523,13 @@ a.btn{text-decoration:none}
 .rd-chip:hover{border-color:var(--azul)}
 .rd-chip.on{background:var(--azul);border-color:var(--azul);color:#fff}
 .rd-adm{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.cl-mes{margin:18px 0 6px;font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
+.cl-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:11px 14px;margin-bottom:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;text-decoration:none;color:inherit}
+.cl-item:hover{border-color:var(--azul)}
+.cl-t{grid-column:1;font-weight:700;line-height:1.35}
+.cl-m{grid-column:1;font-size:13px;color:var(--ink-2)}
+.cl-p{grid-column:2;grid-row:1/3;align-self:center;font-size:12px;font-weight:700;color:var(--azul);text-align:right;max-width:200px}
+@media(max-width:700px){.cl-item{grid-template-columns:1fr}.cl-p{grid-column:1;grid-row:auto;text-align:left;max-width:none}}
 .rd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:16px;align-items:start}
 .rd-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 18px 16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px}
 .rd-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted);font-weight:600}
@@ -897,7 +904,7 @@ const can=m=>!!acessoDe(user())[m];
 const acessoTotal=u=>ACESSO_MODS.every(m=>acessoDe(u)[m.id]);
 const acessoTxt=a=>ACESSO_MODS.filter(m=>a&&a[m.id]).map(m=>m.t).join(', ')||'nenhum módulo';
 const acessoLer=x=>{if(!x||typeof x!=='object')return undefined;const r={};ACESSO_MODS.forEach(m=>r[m.id]=x[m.id]===true);return r;};
-const VIEW_MOD={projetos:'projetos',indicadores:'projetos',calendario:'projetos',novo:'criar',relatorios:'relatorios',radar:'radar',orcamento:'orcamento'};
+const VIEW_MOD={projetos:'projetos',indicadores:'projetos',calendario:'projetos',novo:'criar',relatorios:'relatorios',radar:'radar',clipping:'projetos',orcamento:'orcamento'};
 const viewOk=id=>id==='brindes'?(CLOUD&&temBrindes(user())):(!VIEW_MOD[id]||can(VIEW_MOD[id]));
 const temBrindes=u=>!!brNivel(u);
 const nome=id=>S.equipe.find(u=>u.id===id)?.nome||'Pessoa removida';
@@ -1037,7 +1044,7 @@ const UI={view:'painel',f:{q:'',nat:'',uf:'',dem:'',resp:'',etapa:'',pd:'todos',
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2400);}
 
 /* ---------- estrutura ---------- */
-const VIEWS=[{id:'painel',t:'Painel'},{id:'projetos',t:'Projetos'},{id:'novo',t:'Novo projeto'},{id:'indicadores',t:'Indicadores'},{id:'calendario',t:'Programação'},{id:'relatorios',t:'Relatórios'},{id:'radar',t:'Radar'},{id:'brindes',t:'Brindes'},{sep:true},{id:'orcamento',t:'Orçamento global'},{id:'acessos',t:'Acessos',gestor:true},{id:'config',t:'Configurações',gestor:true},{id:'sistema',t:'Sistema'}];
+const VIEWS=[{id:'painel',t:'Painel'},{id:'projetos',t:'Projetos'},{id:'novo',t:'Novo projeto'},{id:'indicadores',t:'Indicadores'},{id:'calendario',t:'Programação'},{id:'relatorios',t:'Relatórios'},{id:'radar',t:'Radar'},{id:'clipping',t:'Clipping'},{id:'brindes',t:'Brindes'},{sep:true},{id:'orcamento',t:'Orçamento global'},{id:'acessos',t:'Acessos',gestor:true},{id:'config',t:'Configurações',gestor:true},{id:'sistema',t:'Sistema'}];
 function subtitulo(){
   const g=isGestor(),u=user();
   if(UI.view==='painel'&&!can('projetos'))return 'Itens do sistema liberados para o seu usuário.';
@@ -1048,6 +1055,7 @@ function subtitulo(){
     calendario:'Calendário, linha do tempo e status dos eventos.',
     relatorios:'Comparativos, gráficos e exportação.',
     radar:'Cases, notícias e artigos de marketing e marca, selecionados pela gestão.',
+    clipping:'Notícias sobre os projetos do marketing, buscadas automaticamente.',
     orcamento:g?'Lançamento anual e ajustes do orçamento total.':'Consulta do orçamento total. Só a gestão faz alterações.',
     brindes:'Pedidos, estoque, inventário e relatórios de brindes.',
     acessos:'Quem acessa o quê. As mudanças valem na hora.',
@@ -1773,6 +1781,12 @@ function startCloud(){
     SIS.radarSemRegra=false;
     if(started){stateFromRemote();scheduleRender();}
   },err=>{console.warn('radar',err);if(err&&err.code==='permission-denied'){SIS.radarSemRegra=true;SIS.regras='desatualizadas';if(started)scheduleRender();}}));
+  /* Clipping: leitura à parte e sem efeito sobre o resto do sistema; só o robô grava (as regras impedem a escrita aqui) */
+  unsubs.push(F.onSnapshot(F.collection(db,'clipping'),snap=>{
+    CL.itens=snap.docs.map(d=>Object.assign({id:d.id},d.data()));CL.semRegra=false;CL.ok=true;
+    if(started)scheduleRender();
+  },err=>{console.warn('clipping',err);CL.itens=[];CL.ok=true;if(err&&err.code==='permission-denied')CL.semRegra=true;if(started)scheduleRender();}));
+  unsubs.push(F.onSnapshot(F.doc(db,'clipping_meta','status'),sn=>{CL.status=sn.exists()?sn.data():null;if(started)scheduleRender();},err=>{console.warn('clipping_meta',err);}));
   /* Brindes (2.2): só para contar pedidos no Painel. Falta de permissão é normal para quem não tem acesso a brindes */
   unsubs.push(F.onSnapshot(F.collection(db,'brindes_pedidos'),snap=>{
     const l=snap.docs.map(d=>d.data());
@@ -4001,6 +4015,52 @@ Object.assign(ACT,{
 });
 document.addEventListener('input',e=>{const t=e.target;
   if(t.matches&&t.matches('[data-rdq]')){RD.f.q=t.value;const l=$('#rd-list');if(l)l.innerHTML=radarLista();}});
+
+/* ---------- Clipping: notícias sobre os projetos ---------- */
+/* Um robô (GitHub Actions) lê os projetos cadastrados, busca no Google Notícias e grava os resultados em clipping/ no Firestore.
+   Aqui a página só lê e mostra. Nada é gravado por esta tela. */
+const CL={itens:[],status:null,semRegra:false,ok:false,f:{proj:'',per:'90',q:''}};
+const clLink=u=>/^https?:\/\//i.test(String(u||''))?String(u):'';
+const clDiaISO=s=>String(s||'').slice(0,10);
+const clDataTxt=s=>{const d=clDiaISO(s);return /^\d{4}-\d{2}-\d{2}$/.test(d)?fd(d):'—';};
+const clHoraTxt=s=>{try{const d=new Date(s);if(isNaN(d))return '';return d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});}catch(e){return '';}};
+function clFiltrado(){
+  const q=semAc(CL.f.q),dias=CL.f.per==='tudo'?0:+CL.f.per||0;
+  let corte='';if(dias){const d=new Date(Date.now()-dias*864e5);corte=d.toISOString().slice(0,10);}
+  return CL.itens.filter(x=>clLink(x.link)&&x.titulo&&(!CL.f.proj||x.projetoId===CL.f.proj)&&(!corte||clDiaISO(x.data)>=corte)
+    &&(!q||semAc([x.titulo,x.veiculo,x.projetoNome].join(' ')).includes(q)))
+    .sort((a,b)=>String(b.data||'').localeCompare(String(a.data||'')));
+}
+function clLista(){
+  const l=clFiltrado();
+  if(!l.length)return `<div class="card"><div class="empty"><b>${CL.itens.length?'Nada encontrado com esse filtro.':(CL.ok?'Ainda não há notícias guardadas.':'Carregando…')}</b>${CL.itens.length?'Tire o filtro, aumente o período ou mude a busca.':'O robô busca duas vezes por dia. Assim que ele rodar, as notícias aparecem aqui.'}</div></div>`;
+  let mes='',out='';
+  l.slice(0,300).forEach(x=>{
+    const m=clDiaISO(x.data).slice(0,7);
+    if(m!==mes){mes=m;out+=`<h3 class="cl-mes">${/^\d{4}-\d{2}$/.test(m)?MES3[+m.slice(5)-1]+'/'+m.slice(0,4):'Sem data'}</h3>`;}
+    out+=`<a class="cl-item" href="${esc(clLink(x.link))}" target="_blank" rel="noopener noreferrer"><span class="cl-t">${esc(x.titulo)}</span><span class="cl-m">${esc(x.veiculo||'Veículo não informado')} · ${clDataTxt(x.data)}</span><span class="cl-p">${esc(x.projetoNome||'')}</span></a>`;});
+  if(l.length>300)out+=`<p class="hint">Mostrando as 300 mais recentes de ${l.length}. Use o filtro de projeto ou de período para ver as outras.</p>`;
+  return out;
+}
+VIEW_FN.clipping=function(){
+  const nomes=new Map();CL.itens.forEach(x=>{if(x.projetoId&&!nomes.has(x.projetoId))nomes.set(x.projetoId,x.projetoNome||x.projetoId);});
+  const cont={};CL.itens.forEach(x=>{cont[x.projetoId]=(cont[x.projetoId]||0)+1;});
+  const st=CL.status,quando=st&&st.ultimaRodada?clHoraTxt(st.ultimaRodada):'';
+  return `${CLOUD&&CL.semRegra?`<div class="err" style="margin-bottom:14px">As regras de segurança do Firestore ainda não incluem o Clipping. ${isGestor()?'Publique a versão nova das regras no console do Firebase (Firestore Database > Regras). Seus dados continuam seguros.':'Peça à gestão para atualizar as regras do Firestore.'}</div>`:''}
+  ${!CLOUD?`<div class="card" style="margin-bottom:14px"><b>O Clipping só funciona com o sistema conectado ao Firebase.</b><div class="hint" style="margin-top:2px">Nesta versão local não há robô nem notícias guardadas.</div></div>`:''}
+  <div class="rd-bar">
+    <select id="cl-proj" data-clproj aria-label="Projeto" style="max-width:320px"><option value="">Todos os projetos${CL.itens.length?` (${CL.itens.length})`:''}</option>${[...nomes].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')).map(([id,n])=>`<option value="${esc(id)}"${CL.f.proj===id?' selected':''}>${esc(n)} (${cont[id]||0})</option>`).join('')}</select>
+    <div class="rd-chips" role="group" aria-label="Período">${[['30','30 dias'],['90','90 dias'],['190','6 meses'],['tudo','Tudo']].map(([v,l])=>`<button class="rd-chip${CL.f.per===v?' on':''}" data-act="cl-per" data-v="${v}">${l}</button>`).join('')}</div>
+    <input type="search" id="cl-q" data-clq placeholder="Buscar no título ou no veículo" value="${esc(CL.f.q)}" aria-label="Buscar no Clipping" style="max-width:300px">
+  </div>
+  <p class="hint" style="margin:0 0 14px">${quando?`Última busca do robô: ${esc(quando)}. `:''}As notícias vêm do Google Notícias, pelo nome de cada projeto cadastrado. Nomes comuns podem trazer notícias que não são do projeto: confira antes de usar.</p>
+  <div id="cl-list">${clLista()}</div>`;
+};
+ACT['cl-per']=t=>{CL.f.per=t.dataset.v;renderView();};
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.matches&&t.matches('[data-clq]')){CL.f.q=t.value;const l=$('#cl-list');if(l)l.innerHTML=clLista();}});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.matches&&t.matches('[data-clproj]')){CL.f.proj=t.value;renderView();}});
 
 const CFG=window.FIREBASE_CONFIG;
 if(CFG&&CFG.apiKey&&location.protocol!=='file:'){
