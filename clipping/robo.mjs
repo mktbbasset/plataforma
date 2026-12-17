@@ -10,7 +10,7 @@ import { XMLParser } from 'fast-xml-parser';
 const DIA = 864e5;
 const LIMITE_FEED = 95;          // o feed devolve no máximo ~100 itens por busca; perto disso, dividimos o período
 const JANELA_MAX = 31;           // dias por busca, na carga retroativa
-const PAUSA_MS = 1500;           // espera entre buscas, para não sobrecarregar o Google
+const PAUSA_MS = 4000;           // espera entre buscas, para não sobrecarregar o Google
 
 const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const brt = ms => new Date(ms - 3 * 3600e3).toISOString().slice(0, 10);   // data no horário de Brasília
@@ -59,7 +59,7 @@ export function idDoItem(projetoId, titulo, veiculo) {
   return crypto.createHash('sha1').update(projetoId + '|' + semAcento(titulo) + '|' + semAcento(veiculo)).digest('hex').slice(0, 24);
 }
 
-async function baixar(url, fetchFn, tentativas = 3) {
+async function baixar(url, fetchFn, pausa = PAUSA_MS, tentativas = 3) {
   let ultimo;
   for (let i = 0; i < tentativas; i++) {
     try {
@@ -68,14 +68,14 @@ async function baixar(url, fetchFn, tentativas = 3) {
       ultimo = new Error('HTTP ' + r.status);
       if (![429, 500, 502, 503, 504].includes(r.status)) break;
     } catch (e) { ultimo = e; }
-    await dormir(PAUSA_MS * (i + 2) * 2);
+    await dormir(pausa * (i + 1) * 3);
   }
   throw ultimo;
 }
 
 /* Busca um termo entre duas datas (YYYY-MM-DD). Se o feed vier cheio, divide o período ao meio. */
 export async function buscarTermo(termo, de, ate, ctx) {
-  const xml = await baixar(urlDoFeed(termo, de, ate), ctx.fetchFn);
+  const xml = await baixar(urlDoFeed(termo, de, ate), ctx.fetchFn, ctx.pausa);
   ctx.buscas++;
   const itens = lerFeed(xml);
   const span = Math.round((Date.parse(ate) - Date.parse(de)) / DIA);
@@ -98,10 +98,12 @@ export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 
   const ctx = { fetchFn, pausa, buscas: 0, truncadas: [] };
   const inicio = brt(agoraMs - dias * DIA), fimJanela = brt(agoraMs + DIA);
   const achados = new Map();
-  let erros = 0, termosTotal = 0;
+  let erros = 0, termosTotal = 0, falhasSeguidas = 0, bloqueio = false;
 
   for (const p of projetos) {
+    if (bloqueio) break;
     for (const termo of termosDoProjeto(p)) {
+      if (bloqueio) break;
       termosTotal++;
       let de = inicio;
       try {
@@ -116,9 +118,15 @@ export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 
             if (!achados.has(id)) achados.set(id, { id, projetoId: p.id, projetoNome: String(p.nome), termo, titulo: it.titulo, veiculo: it.veiculo, veiculoUrl: it.veiculoUrl, link: it.link, data: dia, publicadoEm: new Date(it.ms).toISOString() });
           }
           de = ate;
-          await dormir(pausa);
+          falhasSeguidas = 0;
+          await dormir(pausa + Math.floor(Math.random() * pausa / 2));
         }
-      } catch (e) { erros++; log(`Falha ao buscar "${termo}": ${e.message}`); }
+      } catch (e) {
+        erros++; falhasSeguidas++;
+        /* o registro do GitHub é público: nunca escrever nomes de projetos nele */
+        log(`Falha na busca do termo nº ${termosTotal}: ${e.message}`);
+        if (falhasSeguidas >= 4) { bloqueio = true; log('O servidor de notícias recusou 4 buscas seguidas. Parando esta rodada.'); }
+      }
     }
   }
 
@@ -138,14 +146,36 @@ export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 
     await b.commit();
   }
 
-  const status = { ultimaRodada: agoraISO, modo: dias > 7 ? 'retroativa' : 'rotina', dias, projetos: projetos.length, termos: termosTotal, buscas: ctx.buscas, erros, encontrados: ids.length, novos: novos.length, periodoTruncado: ctx.truncadas.slice(0, 20) };
+  const status = { ultimaRodada: agoraISO, modo: dias > 7 ? 'retroativa' : 'rotina', dias, projetos: projetos.length, termos: termosTotal, buscas: ctx.buscas, erros, bloqueio, encontrados: ids.length, novos: novos.length, periodoTruncado: ctx.truncadas.slice(0, 20) };
   await db.collection('clipping_meta').doc('status').set(status, { merge: true });
   log(`Projetos buscados: ${projetos.length}. Buscas: ${ctx.buscas}. Encontrados: ${ids.length}. Novos: ${novos.length}. Falhas: ${erros}.`);
   return Object.assign({ projetosNomes: projetos.map(p => p.nome) }, status);
 }
 
+/* Diagnóstico: testa de dentro do GitHub quais fontes de notícias respondem. Usa só uma busca neutra (nenhum nome de projeto). */
+export async function diagnostico(fetchFn = fetch, log = console.log) {
+  const chrome = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+  const testes = [
+    ['google rss simples', 'https://news.google.com/rss/search?q=%22Banco+do+Brasil%22&hl=pt-BR&gl=BR&ceid=BR:pt-419', null],
+    ['google rss com datas', urlDoFeed('Banco do Brasil', '2026-12-01', '2026-12-18'), null],
+    ['google rss, agente de navegador', 'https://news.google.com/rss/search?q=%22Banco+do+Brasil%22&hl=pt-BR&gl=BR&ceid=BR:pt-419', chrome],
+    ['bing news rss', 'https://www.bing.com/news/search?q=%22Banco+do+Brasil%22&format=rss&setmkt=pt-BR', chrome],
+    ['gdelt', 'https://api.gdeltproject.org/api/v2/doc/doc?query=%22Banco%20do%20Brasil%22%20sourcelang%3Aportuguese&mode=artlist&maxrecords=5&format=json', null],
+  ];
+  for (const [nome, url, ua] of testes) {
+    try {
+      const r = await fetchFn(url, { headers: { 'User-Agent': ua || 'Mozilla/5.0 (compatible; ClippingBBAsset/1.0)', 'Accept-Language': 'pt-BR' } });
+      const t = await r.text();
+      const itens = (t.match(/<item>/g) || []).length || (t.match(/"url"/g) || []).length;
+      log(`${nome}: HTTP ${r.status}, ${t.length} bytes, ${itens} itens. Início: ${t.slice(0, 90).replace(/\s+/g, ' ')}`);
+    } catch (e) { log(`${nome}: erro ${e.message}`); }
+    await dormir(3000);
+  }
+}
+
 /* execução direta (GitHub Actions) */
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv.includes('diagnostico')) { await diagnostico(); process.exit(0); }
   const i = process.argv.indexOf('--dias');
   const dias = i > 0 ? parseInt(process.argv[i + 1], 10) : 3;
   if (!Number.isInteger(dias) || dias < 1 || dias > 400) { console.error('Valor de --dias inválido (1 a 400).'); process.exit(2); }
