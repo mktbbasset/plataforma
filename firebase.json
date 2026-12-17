@@ -1,0 +1,10 @@
+{
+  "hosting": {
+    "site": "mktbbasset",
+    "public": ".",
+    "ignore": ["firebase.json", ".firebaserc", "**/.*", "**/node_modules/**", "**/*.md"],
+    "headers": [
+      { "source": "**/*.@(html|json)", "headers": [ { "key": "Cache-Control", "value": "no-cache" } ] }
+    ]
+  }
+}
