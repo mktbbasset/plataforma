@@ -1383,9 +1383,12 @@ function ligarPainel(){
 /* ---------- rotas ---------- */
 function reverLogo(){if(MODO==='form')renderForm();else if(MODO==='painel')renderPainel();}
 /* depois de abrir o painel, a gestão deixa a vitrine do formulário em dia (situação baixo/ok/esgotado) sem ninguém precisar clicar */
-async function acertarVitrineAuto(){
-  if(!ehGestor()||S.vitrineAuto)return;S.vitrineAuto=true;
-  try{await ressincronizarVitrine(true);}catch(e){console.error('vitrine automática',e);}
+async function acertarVitrineAuto(tent){
+  if(!ehGestor()||S.vitrineAuto)return;
+  /* espera o estoque e a vitrine chegarem do servidor; antes isso rodava cedo demais e desistia para sempre */
+  if(!(S.carregado&&S.carregado.has('itens')&&S.carregado.has('vitrine'))){if((tent||0)<40)setTimeout(()=>acertarVitrineAuto((tent||0)+1),1000);return;}
+  S.vitrineAuto=true;
+  try{await ressincronizarVitrine(true);}catch(e){console.error('vitrine automática',e);S.vitrineAuto=false;}
 }
 let usuarioAtual=null,iniciado=false;
 function mostrarForm(){MODO='form';document.title='Brindes | BB Asset';if(!PUB.carregou){PUB.carregou=true;carregarPublico();}else renderForm();}
