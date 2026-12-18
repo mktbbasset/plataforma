@@ -9,7 +9,9 @@ import { XMLParser } from 'fast-xml-parser';
 
 const DIA = 864e5;
 const LIMITE_FEED = 95;          // o feed devolve no máximo ~100 itens por busca; perto disso, dividimos o período
-const JANELA_MAX = 200;          // dias por busca; se o feed vier cheio, o período é dividido ao meio sozinho
+const JANELA_MAX = 200;
+/* Notícias da empresa como um todo (não é um projeto cadastrado). Nomes públicos da empresa, nada sigiloso. */
+export const GERAL = { id: 'geral-bbasset', nome: 'BB Asset (notícias gerais)', termosClipping: ['"BB Asset"', '"BB Gestão de Recursos"'] };          // dias por busca; se o feed vier cheio, o período é dividido ao meio sozinho
 const ORCAMENTO_MIN = 38;        // tempo máximo de uma rodada (o GitHub corta em 45 min); ao esgotar, para e retoma na próxima
 const PAUSA_MS = 4000;           // espera entre buscas, para não sobrecarregar o Google
 
@@ -35,13 +37,14 @@ export function lerConfig(texto) {
   try { j = JSON.parse(String(texto || '{}')) || {}; } catch (e) { j = {}; }
   const ignorar = new Set((Array.isArray(j.ignorar) ? j.ignorar : []).map(chave));
   const termos = new Map(Object.entries(j.termos && typeof j.termos === 'object' ? j.termos : {}).map(([k, v]) => [chave(k), (Array.isArray(v) ? v : [v]).map(x => String(x || '').trim()).filter(x => x.length >= 4)]));
-  return { ignorar, termos };
+  const limpar = new Set((Array.isArray(j.limpar) ? j.limpar : []).map(chave));
+  return { ignorar, termos, limpar };
 }
 
 /* Textos de busca de um projeto. Ordem: ignorado na configuração → nenhum; campo "termosClipping" do projeto; termos da configuração;
    nome genérico (almoço, brinde...) → nenhum; senão o nome, sem ano e sem parênteses.
    Um termo que já traz aspas é usado como veio (ex.: "Circuito RPPS" Recife); sem aspas, a busca põe o termo entre aspas. */
-export function termosDoProjeto(p, cfg = { ignorar: new Set(), termos: new Map() }) {
+export function termosDoProjeto(p, cfg = { ignorar: new Set(), termos: new Map(), limpar: new Set() }) {
   const k = chave(p.nome);
   if (cfg.ignorar.has(k)) return [];
   const extra = Array.isArray(p.termosClipping) ? p.termosClipping.map(x => String(x || '').trim()).filter(x => x.length >= 4) : [];
@@ -121,7 +124,7 @@ export async function buscarTermo(termo, de, ate, ctx) {
   return itens;
 }
 
-export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 3, pausa = PAUSA_MS, log = console.log, orcamentoMs = ORCAMENTO_MIN * 60e3, relogio = () => Date.now() }) {
+export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 3, pausa = PAUSA_MS, log = console.log, incluirGeral = true, orcamentoMs = ORCAMENTO_MIN * 60e3, relogio = () => Date.now() }) {
   dias = Math.max(1, Math.min(400, Math.floor(dias) || 3));
   const t0 = relogio();
   const snap = await db.collection('projetos').get();
@@ -137,6 +140,7 @@ export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 
     vistos.add(ch);
     return true;
   });
+  if (incluirGeral) projetos.push(GERAL);
   const ctx = { fetchFn, pausa, buscas: 0, truncadas: [] };
   const inicio = brt(agoraMs - dias * DIA), fimJanela = brt(agoraMs + DIA);
   const retro = dias > 7;
@@ -177,6 +181,15 @@ export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 
     if (relogio() - t0 > orcamentoMs) { parcial = true; break; }
     const achados = new Map();
     let falhou = false;
+    /* projetos marcados em "limpar" na configuração: apaga o que ficou de buscas antigas e busca de novo (só na carga completa) */
+    if (retro && cfg.limpar.has(chave(p.nome))) {
+      const velhas = await db.collection('clipping').where('projetoId', '==', p.id).get();
+      for (let i = 0; i < velhas.docs.length; i += 400) {
+        const lote = db.batch();
+        velhas.docs.slice(i, i + 400).forEach(d => lote.delete(d.ref));
+        await lote.commit();
+      }
+    }
     for (const termo of termosDoProjeto(p, cfg)) {
       if (bloqueio) break;
       termosTotal++;
