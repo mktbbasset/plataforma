@@ -4024,16 +4024,18 @@ const clLink=u=>/^https?:\/\//i.test(String(u||''))?String(u):'';
 const clDiaISO=s=>String(s||'').slice(0,10);
 const clDataTxt=s=>{const d=clDiaISO(s);return /^\d{4}-\d{2}-\d{2}$/.test(d)?fd(d):'—';};
 const clHoraTxt=s=>{try{const d=new Date(s);if(isNaN(d))return '';return d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});}catch(e){return '';}};
+/* só mostra notícias dos projetos que o robô monitora hoje (eventos reais); o resto, de buscas antigas, fica escondido */
+function clVisiveis(){const m=CL.status&&Array.isArray(CL.status.monitorados)?new Set(CL.status.monitorados):null;return m?CL.itens.filter(x=>m.has(x.projetoId)):CL.itens;}
 function clFiltrado(){
   const q=semAc(CL.f.q),dias=CL.f.per==='tudo'?0:+CL.f.per||0;
   let corte='';if(dias){const d=new Date(Date.now()-dias*864e5);corte=d.toISOString().slice(0,10);}
-  return CL.itens.filter(x=>clLink(x.link)&&x.titulo&&(!CL.f.proj||x.projetoId===CL.f.proj)&&(!corte||clDiaISO(x.data)>=corte)
+  return clVisiveis().filter(x=>clLink(x.link)&&x.titulo&&(!CL.f.proj||x.projetoId===CL.f.proj)&&(!corte||clDiaISO(x.data)>=corte)
     &&(!q||semAc([x.titulo,x.veiculo,x.projetoNome].join(' ')).includes(q)))
     .sort((a,b)=>String(b.data||'').localeCompare(String(a.data||'')));
 }
 function clLista(){
   const l=clFiltrado();
-  if(!l.length)return `<div class="card"><div class="empty"><b>${CL.itens.length?'Nada encontrado com esse filtro.':(CL.ok?'Ainda não há notícias guardadas.':'Carregando…')}</b>${CL.itens.length?'Tire o filtro, aumente o período ou mude a busca.':'O robô busca duas vezes por dia. Assim que ele rodar, as notícias aparecem aqui.'}</div></div>`;
+  if(!l.length)return `<div class="card"><div class="empty"><b>${clVisiveis().length?'Nada encontrado com esse filtro.':(CL.ok?'Ainda não há notícias guardadas.':'Carregando…')}</b>${clVisiveis().length?'Tire o filtro, aumente o período ou mude a busca.':'O robô busca duas vezes por dia. Assim que ele rodar, as notícias aparecem aqui.'}</div></div>`;
   let mes='',out='';
   l.slice(0,300).forEach(x=>{
     const m=clDiaISO(x.data).slice(0,7);
@@ -4043,17 +4045,17 @@ function clLista(){
   return out;
 }
 VIEW_FN.clipping=function(){
-  const nomes=new Map();CL.itens.forEach(x=>{if(x.projetoId&&!nomes.has(x.projetoId))nomes.set(x.projetoId,x.projetoNome||x.projetoId);});
-  const cont={};CL.itens.forEach(x=>{cont[x.projetoId]=(cont[x.projetoId]||0)+1;});
+  const vis=clVisiveis(),nomes=new Map();vis.forEach(x=>{if(x.projetoId&&!nomes.has(x.projetoId))nomes.set(x.projetoId,x.projetoNome||x.projetoId);});
+  const cont={};vis.forEach(x=>{cont[x.projetoId]=(cont[x.projetoId]||0)+1;});
   const st=CL.status,quando=st&&st.ultimaRodada?clHoraTxt(st.ultimaRodada):'';
   return `${CLOUD&&CL.semRegra?`<div class="err" style="margin-bottom:14px">As regras de segurança do Firestore ainda não incluem o Clipping. ${isGestor()?'Publique a versão nova das regras no console do Firebase (Firestore Database > Regras). Seus dados continuam seguros.':'Peça à gestão para atualizar as regras do Firestore.'}</div>`:''}
   ${!CLOUD?`<div class="card" style="margin-bottom:14px"><b>O Clipping só funciona com o sistema conectado ao Firebase.</b><div class="hint" style="margin-top:2px">Nesta versão local não há robô nem notícias guardadas.</div></div>`:''}
   <div class="rd-bar">
-    <select id="cl-proj" data-clproj aria-label="Projeto" style="max-width:320px"><option value="">Todos os projetos${CL.itens.length?` (${CL.itens.length})`:''}</option>${[...nomes].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')).map(([id,n])=>`<option value="${esc(id)}"${CL.f.proj===id?' selected':''}>${esc(n)} (${cont[id]||0})</option>`).join('')}</select>
+    <select id="cl-proj" data-clproj aria-label="Projeto" style="max-width:320px"><option value="">Todos os projetos${vis.length?` (${vis.length})`:''}</option>${[...nomes].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')).map(([id,n])=>`<option value="${esc(id)}"${CL.f.proj===id?' selected':''}>${esc(n)} (${cont[id]||0})</option>`).join('')}</select>
     <div class="rd-chips" role="group" aria-label="Período">${[['30','30 dias'],['90','90 dias'],['190','6 meses'],['tudo','Tudo']].map(([v,l])=>`<button class="rd-chip${CL.f.per===v?' on':''}" data-act="cl-per" data-v="${v}">${l}</button>`).join('')}</div>
     <input type="search" id="cl-q" data-clq placeholder="Buscar no título ou no veículo" value="${esc(CL.f.q)}" aria-label="Buscar no Clipping" style="max-width:300px">
   </div>
-  <p class="hint" style="margin:0 0 14px">${quando?`Última busca do robô: ${esc(quando)}. `:''}As notícias vêm do Google Notícias, pelo nome de cada projeto cadastrado. Nomes comuns podem trazer notícias que não são do projeto: confira antes de usar.</p>
+  <p class="hint" style="margin:0 0 14px">${quando?`Última busca do robô: ${esc(quando)}. `:''}As notícias vêm do Google Notícias e só dos projetos que são eventos ou exposições reais; almoços, brindes e outras despesas internas ficam de fora. Confira antes de usar.</p>
   <div id="cl-list">${clLista()}</div>`;
 };
 ACT['cl-per']=t=>{CL.f.per=t.dataset.v;renderView();};

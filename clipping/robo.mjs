@@ -17,10 +17,38 @@ const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]
 const brt = ms => new Date(ms - 3 * 3600e3).toISOString().slice(0, 10);   // data no horário de Brasília
 const dormir = ms => new Promise(r => setTimeout(r, ms));
 
-/* Texto de busca de um projeto: campo "termosClipping" (lista), se existir; senão o nome, sem ano e sem parênteses */
-export function termosDoProjeto(p) {
+/* Chave de um nome de projeto para casar com a configuração: sem acento, minúsculas, só letras e números */
+export const chave = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/* Nomes que são despesas ou rótulos internos, não eventos que existem na imprensa (almoço, brinde, kit...).
+   Só palavras comuns aqui: o que é específico de cada projeto fica na configuração privada (Firestore), nunca neste arquivo público. */
+const GENERICOS = [
+  /^(almoco|jantar|cafe da manha|brinde|brindes|kit|gabarito|private|evento|demanda|honorarios|servicos|seguro|projeto executivo|conforme solicitado|repasse|mobilizacao|premio|connect|protagoniza|estande)\b/,
+  /^encontro com\b/, /^encontro de economistas\b/, /^ccbb( [a-z]{2})?$/, /^copacabana palace$/, /\brole que rende\b/, /^\d+ (trilhoes|bilhoes|milhoes)\b/,
+];
+export const ehGenerico = nome => { const c = chave(nome); return c.length < 4 || GENERICOS.some(r => r.test(c)); };
+
+/* Configuração privada (documento clipping_meta/config, campo "json"): { ignorar: [nomes], termos: { nome: [buscas] } }
+   Fica no Firestore porque lista nomes de projetos e este repositório é público. */
+export function lerConfig(texto) {
+  let j = {};
+  try { j = JSON.parse(String(texto || '{}')) || {}; } catch (e) { j = {}; }
+  const ignorar = new Set((Array.isArray(j.ignorar) ? j.ignorar : []).map(chave));
+  const termos = new Map(Object.entries(j.termos && typeof j.termos === 'object' ? j.termos : {}).map(([k, v]) => [chave(k), (Array.isArray(v) ? v : [v]).map(x => String(x || '').trim()).filter(x => x.length >= 4)]));
+  return { ignorar, termos };
+}
+
+/* Textos de busca de um projeto. Ordem: ignorado na configuração → nenhum; campo "termosClipping" do projeto; termos da configuração;
+   nome genérico (almoço, brinde...) → nenhum; senão o nome, sem ano e sem parênteses.
+   Um termo que já traz aspas é usado como veio (ex.: "Circuito RPPS" Recife); sem aspas, a busca põe o termo entre aspas. */
+export function termosDoProjeto(p, cfg = { ignorar: new Set(), termos: new Map() }) {
+  const k = chave(p.nome);
+  if (cfg.ignorar.has(k)) return [];
   const extra = Array.isArray(p.termosClipping) ? p.termosClipping.map(x => String(x || '').trim()).filter(x => x.length >= 4) : [];
   if (extra.length) return [...new Set(extra)];
+  const daConfig = cfg.termos.get(k);
+  if (daConfig && daConfig.length) return [...new Set(daConfig)];
+  if (ehGenerico(p.nome)) return [];
   const nome = String(p.nome || '').replace(/\([^)]*\)/g, ' ').replace(/\b20\d{2}\b/g, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, '').trim();
   return nome.length >= 4 ? [nome] : [];
 }
@@ -36,7 +64,8 @@ export function projetosParaBuscar(docs, agoraMs, dias) {
 }
 
 export function urlDoFeed(termo, de, ate) {
-  const q = `"${termo.replace(/"/g, '')}" after:${de} before:${ate}`;
+  const t = String(termo);
+  const q = `${t.includes('"') ? t : '"' + t + '"'} after:${de} before:${ate}`;
   return 'https://news.google.com/rss/search?q=' + encodeURIComponent(q) + '&hl=pt-BR&gl=BR&ceid=BR:pt-419';
 }
 
@@ -96,7 +125,18 @@ export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 
   dias = Math.max(1, Math.min(400, Math.floor(dias) || 3));
   const t0 = relogio();
   const snap = await db.collection('projetos').get();
-  const projetos = projetosParaBuscar(snap.docs.map(d => Object.assign({ id: d.id }, d.data())), agoraMs, dias);
+  const cfgDoc = await db.collection('clipping_meta').doc('config').get();
+  const cfg = lerConfig(cfgDoc.exists ? (cfgDoc.data() || {}).json : '');
+  /* só entram os projetos que são eventos reais; dois projetos com a mesma busca contam uma vez só */
+  const vistos = new Set();
+  const projetos = projetosParaBuscar(snap.docs.map(d => Object.assign({ id: d.id }, d.data())), agoraMs, dias).filter(p => {
+    const t = termosDoProjeto(p, cfg);
+    if (!t.length) return false;
+    const ch = t.map(chave).join('|');
+    if (vistos.has(ch)) return false;
+    vistos.add(ch);
+    return true;
+  });
   const ctx = { fetchFn, pausa, buscas: 0, truncadas: [] };
   const inicio = brt(agoraMs - dias * DIA), fimJanela = brt(agoraMs + DIA);
   const retro = dias > 7;
@@ -137,7 +177,7 @@ export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 
     if (relogio() - t0 > orcamentoMs) { parcial = true; break; }
     const achados = new Map();
     let falhou = false;
-    for (const termo of termosDoProjeto(p)) {
+    for (const termo of termosDoProjeto(p, cfg)) {
       if (bloqueio) break;
       termosTotal++;
       let de = inicio;
@@ -172,7 +212,7 @@ export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 
   const pendentes = projetos.filter(p => !feitos.has(p.id)).length;
   if (retro) await db.collection('clipping_meta').doc('carga').set({ dias, iniciadoEm, feitos: [...feitos], concluida: pendentes === 0 && !bloqueio });
 
-  const status = { ultimaRodada: agoraISO, modo: retro ? 'retroativa' : 'rotina', dias, projetos: projetos.length, termos: termosTotal, buscas: ctx.buscas, erros, bloqueio, parcial, pendentes, encontrados, novos: novosTotal, periodoTruncado: ctx.truncadas.slice(0, 20) };
+  const status = { ultimaRodada: agoraISO, modo: retro ? 'retroativa' : 'rotina', dias, projetos: projetos.length, monitorados: projetos.map(p => p.id), termos: termosTotal, buscas: ctx.buscas, erros, bloqueio, parcial, pendentes, encontrados, novos: novosTotal, periodoTruncado: ctx.truncadas.slice(0, 20) };
   await db.collection('clipping_meta').doc('status').set(status, { merge: true });
   log(`Projetos: ${projetos.length}. Feitos nesta rodada: ${feitosAgora}. Pendentes: ${pendentes}${parcial ? ' (tempo esgotado; rode de novo para continuar)' : ''}. Buscas: ${ctx.buscas}. Encontrados: ${encontrados}. Novos: ${novosTotal}. Falhas: ${erros}.`);
   return Object.assign({ projetosNomes: projetos.map(p => p.nome) }, status);
