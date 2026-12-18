@@ -214,7 +214,22 @@ export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 
 
   const status = { ultimaRodada: agoraISO, modo: retro ? 'retroativa' : 'rotina', dias, projetos: projetos.length, monitorados: projetos.map(p => p.id), termos: termosTotal, buscas: ctx.buscas, erros, bloqueio, parcial, pendentes, encontrados, novos: novosTotal, periodoTruncado: ctx.truncadas.slice(0, 20) };
   await db.collection('clipping_meta').doc('status').set(status, { merge: true });
-  log(`Projetos: ${projetos.length}. Feitos nesta rodada: ${feitosAgora}. Pendentes: ${pendentes}${parcial ? ' (tempo esgotado; rode de novo para continuar)' : ''}. Buscas: ${ctx.buscas}. Encontrados: ${encontrados}. Novos: ${novosTotal}. Falhas: ${erros}.`);
+  /* Faxina: só numa carga completa (sem pendências nem falhas), apaga as notícias guardadas de projetos que não são mais monitorados
+     (buscas antigas por nomes genéricos). Nunca roda na rotina de 3 dias, para não gastar leituras à toa. */
+  let apagadas = 0;
+  if (retro && pendentes === 0 && !bloqueio && !parcial && erros === 0 && projetos.length > 0) {
+    const ativos = new Set(projetos.map(p => p.id));
+    const todas = await db.collection('clipping').select('projetoId').get();
+    const orfas = todas.docs.filter(d => !ativos.has(d.data().projetoId));
+    for (let i = 0; i < orfas.length; i += 400) {
+      const lote = db.batch();
+      orfas.slice(i, i + 400).forEach(d => lote.delete(d.ref));
+      await lote.commit();
+      apagadas += Math.min(400, orfas.length - i);
+    }
+    await db.collection('clipping_meta').doc('status').set({ apagadas }, { merge: true });
+  }
+  log(`Projetos: ${projetos.length}. Feitos nesta rodada: ${feitosAgora}. Pendentes: ${pendentes}${parcial ? ' (tempo esgotado; rode de novo para continuar)' : ''}. Buscas: ${ctx.buscas}. Encontrados: ${encontrados}. Novos: ${novosTotal}. Falhas: ${erros}.${apagadas ? ` Notícias antigas apagadas: ${apagadas}.` : ''}`);
   return Object.assign({ projetosNomes: projetos.map(p => p.nome) }, status);
 }
 
