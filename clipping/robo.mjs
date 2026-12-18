@@ -9,7 +9,8 @@ import { XMLParser } from 'fast-xml-parser';
 
 const DIA = 864e5;
 const LIMITE_FEED = 95;          // o feed devolve no máximo ~100 itens por busca; perto disso, dividimos o período
-const JANELA_MAX = 31;           // dias por busca, na carga retroativa
+const JANELA_MAX = 200;          // dias por busca; se o feed vier cheio, o período é dividido ao meio sozinho
+const ORCAMENTO_MIN = 38;        // tempo máximo de uma rodada (o GitHub corta em 45 min); ao esgotar, para e retoma na próxima
 const PAUSA_MS = 4000;           // espera entre buscas, para não sobrecarregar o Google
 
 const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -91,17 +92,51 @@ export async function buscarTermo(termo, de, ate, ctx) {
   return itens;
 }
 
-export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 3, pausa = PAUSA_MS, log = console.log }) {
+export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 3, pausa = PAUSA_MS, log = console.log, orcamentoMs = ORCAMENTO_MIN * 60e3, relogio = () => Date.now() }) {
   dias = Math.max(1, Math.min(400, Math.floor(dias) || 3));
+  const t0 = relogio();
   const snap = await db.collection('projetos').get();
   const projetos = projetosParaBuscar(snap.docs.map(d => Object.assign({ id: d.id }, d.data())), agoraMs, dias);
   const ctx = { fetchFn, pausa, buscas: 0, truncadas: [] };
   const inicio = brt(agoraMs - dias * DIA), fimJanela = brt(agoraMs + DIA);
-  const achados = new Map();
-  let erros = 0, termosTotal = 0, falhasSeguidas = 0, bloqueio = false;
+  const retro = dias > 7;
+  const agoraISO = new Date(agoraMs).toISOString();
+
+  /* carga retroativa em partes: guarda quais projetos já foram feitos, para a rodada seguinte continuar de onde parou */
+  let feitos = new Set();
+  if (retro) {
+    const c = await db.collection('clipping_meta').doc('carga').get();
+    const d = c.exists ? c.data() : null;
+    if (d && d.dias === dias && !d.concluida && Date.parse(d.iniciadoEm) > agoraMs - 5 * DIA) feitos = new Set(d.feitos || []);
+  }
+  const iniciadoEm = retro && feitos.size ? ((await db.collection('clipping_meta').doc('carga').get()).data().iniciadoEm) : agoraISO;
+
+  let erros = 0, termosTotal = 0, falhasSeguidas = 0, bloqueio = false, parcial = false, encontrados = 0, novosTotal = 0, feitosAgora = 0;
+
+  async function gravar(achados) {
+    const ids = [...achados.keys()];
+    encontrados += ids.length;
+    const existentes = new Set();
+    for (let i = 0; i < ids.length; i += 300) {
+      const refs = ids.slice(i, i + 300).map(id => db.collection('clipping').doc(id));
+      const docs = await db.getAll(...refs);
+      docs.forEach(d => { if (d.exists) existentes.add(d.id); });
+    }
+    const novos = ids.filter(id => !existentes.has(id));
+    for (let i = 0; i < novos.length; i += 400) {
+      const b = db.batch();
+      novos.slice(i, i + 400).forEach(id => { const { id: _, ...resto } = achados.get(id); b.create(db.collection('clipping').doc(id), Object.assign(resto, { encontradoEm: agoraISO })); });
+      await b.commit();
+    }
+    novosTotal += novos.length;
+  }
 
   for (const p of projetos) {
     if (bloqueio) break;
+    if (feitos.has(p.id)) continue;
+    if (relogio() - t0 > orcamentoMs) { parcial = true; break; }
+    const achados = new Map();
+    let falhou = false;
     for (const termo of termosDoProjeto(p)) {
       if (bloqueio) break;
       termosTotal++;
@@ -122,33 +157,24 @@ export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 
           await dormir(pausa + Math.floor(Math.random() * pausa / 2));
         }
       } catch (e) {
+        falhou = true;
         erros++; falhasSeguidas++;
         /* o registro do GitHub é público: nunca escrever nomes de projetos nele */
         log(`Falha na busca do termo nº ${termosTotal}: ${e.message}`);
         if (falhasSeguidas >= 4) { bloqueio = true; log('O servidor de notícias recusou 4 buscas seguidas. Parando esta rodada.'); }
       }
     }
+    await gravar(achados);   /* grava projeto a projeto: nada se perde se a rodada for interrompida */
+    if (!falhou) { feitos.add(p.id); feitosAgora++; }
+    if (retro && feitosAgora % 5 === 0) await db.collection('clipping_meta').doc('carga').set({ dias, iniciadoEm, feitos: [...feitos], concluida: false });
   }
 
-  /* grava só o que ainda não existe */
-  const ids = [...achados.keys()];
-  const existentes = new Set();
-  for (let i = 0; i < ids.length; i += 300) {
-    const refs = ids.slice(i, i + 300).map(id => db.collection('clipping').doc(id));
-    const docs = await db.getAll(...refs);
-    docs.forEach(d => { if (d.exists) existentes.add(d.id); });
-  }
-  const novos = ids.filter(id => !existentes.has(id));
-  const agoraISO = new Date(agoraMs).toISOString();
-  for (let i = 0; i < novos.length; i += 400) {
-    const b = db.batch();
-    novos.slice(i, i + 400).forEach(id => { const { id: _, ...resto } = achados.get(id); b.create(db.collection('clipping').doc(id), Object.assign(resto, { encontradoEm: agoraISO })); });
-    await b.commit();
-  }
+  const pendentes = projetos.filter(p => !feitos.has(p.id)).length;
+  if (retro) await db.collection('clipping_meta').doc('carga').set({ dias, iniciadoEm, feitos: [...feitos], concluida: pendentes === 0 && !bloqueio });
 
-  const status = { ultimaRodada: agoraISO, modo: dias > 7 ? 'retroativa' : 'rotina', dias, projetos: projetos.length, termos: termosTotal, buscas: ctx.buscas, erros, bloqueio, encontrados: ids.length, novos: novos.length, periodoTruncado: ctx.truncadas.slice(0, 20) };
+  const status = { ultimaRodada: agoraISO, modo: retro ? 'retroativa' : 'rotina', dias, projetos: projetos.length, termos: termosTotal, buscas: ctx.buscas, erros, bloqueio, parcial, pendentes, encontrados, novos: novosTotal, periodoTruncado: ctx.truncadas.slice(0, 20) };
   await db.collection('clipping_meta').doc('status').set(status, { merge: true });
-  log(`Projetos buscados: ${projetos.length}. Buscas: ${ctx.buscas}. Encontrados: ${ids.length}. Novos: ${novos.length}. Falhas: ${erros}.`);
+  log(`Projetos: ${projetos.length}. Feitos nesta rodada: ${feitosAgora}. Pendentes: ${pendentes}${parcial ? ' (tempo esgotado; rode de novo para continuar)' : ''}. Buscas: ${ctx.buscas}. Encontrados: ${encontrados}. Novos: ${novosTotal}. Falhas: ${erros}.`);
   return Object.assign({ projetosNomes: projetos.map(p => p.nome) }, status);
 }
 
