@@ -38,13 +38,15 @@ export function lerConfig(texto) {
   const ignorar = new Set((Array.isArray(j.ignorar) ? j.ignorar : []).map(chave));
   const termos = new Map(Object.entries(j.termos && typeof j.termos === 'object' ? j.termos : {}).map(([k, v]) => [chave(k), (Array.isArray(v) ? v : [v]).map(x => String(x || '').trim()).filter(x => x.length >= 4)]));
   const limpar = new Set((Array.isArray(j.limpar) ? j.limpar : []).map(chave));
-  return { ignorar, termos, limpar };
+  /* titulo: { nome: [trechos] } — para eventos barulhentos, só guarda a notícia se o título trouxer um dos trechos (sem acento, minúsculo) */
+  const titulo = new Map(Object.entries(j.titulo && typeof j.titulo === 'object' ? j.titulo : {}).map(([k, v]) => [chave(k), (Array.isArray(v) ? v : [v]).map(x => semAcento(x)).filter(x => x.length >= 3)]));
+  return { ignorar, termos, limpar, titulo };
 }
 
 /* Textos de busca de um projeto. Ordem: ignorado na configuração → nenhum; campo "termosClipping" do projeto; termos da configuração;
    nome genérico (almoço, brinde...) → nenhum; senão o nome, sem ano e sem parênteses.
    Um termo que já traz aspas é usado como veio (ex.: "Circuito RPPS" Recife); sem aspas, a busca põe o termo entre aspas. */
-export function termosDoProjeto(p, cfg = { ignorar: new Set(), termos: new Map(), limpar: new Set() }) {
+export function termosDoProjeto(p, cfg = { ignorar: new Set(), termos: new Map(), limpar: new Set(), titulo: new Map() }) {
   const k = chave(p.nome);
   if (cfg.ignorar.has(k)) return [];
   const extra = Array.isArray(p.termosClipping) ? p.termosClipping.map(x => String(x || '').trim()).filter(x => x.length >= 4) : [];
@@ -190,6 +192,7 @@ export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 
         await lote.commit();
       }
     }
+    const exigeTitulo = cfg.titulo && cfg.titulo.get(chave(p.nome));
     for (const termo of termosDoProjeto(p, cfg)) {
       if (bloqueio) break;
       termosTotal++;
@@ -202,6 +205,7 @@ export async function rodar({ db, fetchFn = fetch, agoraMs = Date.now(), dias = 
           for (const it of lista) {
             const dia = brt(it.ms);
             if (dia < inicio) continue;
+            if (exigeTitulo && exigeTitulo.length && !exigeTitulo.some(f => semAcento(it.titulo).includes(f))) continue;
             const id = idDoItem(p.id, it.titulo, it.veiculo);
             if (!achados.has(id)) achados.set(id, { id, projetoId: p.id, projetoNome: String(p.nome), termo, titulo: it.titulo, veiculo: it.veiculo, veiculoUrl: it.veiculoUrl, link: it.link, data: dia, publicadoEm: new Date(it.ms).toISOString() });
           }
