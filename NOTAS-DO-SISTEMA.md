@@ -44,6 +44,15 @@ Miniaturas: cada item sempre mostra um cartão do sistema (ícone, tipo e veícu
 
 No código (`index.html`): `normRadar`, `rdThumb`, `radarCard`, `modalRadar`, `rdParse`, `rdProblemas`; `RADAR_IMAGENS` guarda capas de itens antigos por link, sem gravar no Firestore.
 
+## Avaliação de patrocínios (avaliacao.html)
+
+Página separada, criada em 21/12/2026, que aplica a metodologia de viabilidade de patrocínios (filtros eliminatórios, aderência com 8 critérios e pesos, eficiência por custo por pessoa em duas lentes, risco e Índice de Viabilidade de 0 a 5). Usa o mesmo login e o mesmo Firebase do sistema principal; quem não está logado é mandado para `index.html`. Perfis admin, gestor e analista editam; leitura só vê; brindes não entra.
+
+- Dados: coleção `avaliacoes` no Firestore. Precisa de regra própria (a página mostra o texto da regra na aba "Como funciona"). Enquanto a regra não existir, a página avisa que o Firebase recusou a leitura.
+- Preenchimento automático: o botão "Copiar comando para IA" gera um comando que qualquer IA usa junto com o PDF da proposta para devolver um JSON; "Importar preenchimento" aceita esse JSON (ou o que o Claude gerar na conversa). O que vem de IA fica marcado como pré-preenchido.
+- Os parâmetros (pesos, faixas, limites das decisões) estão no início do script, em `CRITERIOS`, `FAIXAS_ALCANCE`, `FAIXAS_RELAC` e `DECISOES`.
+- A página não altera `index.html` nem as coleções do sistema principal.
+
 ## Pendências conhecidas (16/12/2026)
 
 - Paulo testar o login e o formulário público de brindes no endereço novo.
