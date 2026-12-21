@@ -69,7 +69,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--azul-soft);borde
 .pill.condicoes{background:var(--azul-soft);color:var(--azul-ink)}
 .pill.renegociar{background:var(--warn-soft);color:var(--warn)}
 .pill.recusar{background:var(--bad-soft);color:var(--bad)}
+.pill.devolver{background:var(--bad-soft);color:var(--bad);border:1px dashed var(--bad)}
 .res .pill{font-size:14px;padding:5px 12px}
+.res .matriz{margin:4px 0 12px;font-size:13.5px;font-weight:700;color:#fff;background:rgba(255,255,255,.1);border-radius:10px;padding:8px 10px}
+.crit.na{opacity:.55}
+.crit.na .nome{font-weight:700}
+.tag{font-size:11.5px;font-weight:700;color:var(--azul-ink);background:var(--azul-soft);border-radius:999px;padding:1px 8px;margin-left:4px;white-space:nowrap}
 .crit{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
 .crit:first-of-type{border-top:0}
 .crit .nome{font-weight:800}
@@ -153,17 +158,19 @@ This typically indicates that your device does not have a healthy Internet conne
 (()=>{
 'use strict';
 /* =====================================================================
-   Avaliação de patrocínios (BB Asset)
-   Metodologia: filtros eliminatórios, aderência (8 critérios com pesos),
-   eficiência (custo por pessoa, em duas lentes), risco e Índice de Viabilidade.
+   Avaliação de patrocínios (BB Asset) · régua versão 2 (dez/2026)
+   Etapas: natureza → filtros → Camada 1 (qualidade da propriedade, Q)
+   → Camada 2 (aderência à BB Asset, A) → eficiência (E, com grau de
+   confiança do dado) → risco (R, cinco dimensões) → índice e matriz Q × A.
+   Índice = (0,3·Q + 0,4·A + 0,3·E) × (1 − 0,1·(R − 1)).
    Os dados ficam no Firestore, coleção "avaliacoes".
    ===================================================================== */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const F0=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:0,maximumFractionDigits:0});
-const brl=v=>F0.format(Math.round(v||0));
-const n0=v=>new Intl.NumberFormat('pt-BR').format(Math.round(v||0));
+const F2=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:2});
+const brl=v=>(v<100?F2:F0).format(v||0);
 const d2=v=>(Math.round(v*100)/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 function compact(v){v=v||0;const a=Math.abs(v);
   if(a>=1e6)return 'R$ '+(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:2})+' mi';
@@ -184,47 +191,142 @@ function copiar(txt){
 function copiarVelho(txt){const t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy');}catch(e){}t.remove();return ok;}
 function baixar(nome,txt,tipo){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:tipo}));a.download=nome;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},800);}
 
-/* ---------- Parâmetros da metodologia (versão 1, dez/2026) ---------- */
-const CRITERIOS=[
-  {k:'A',nome:'Público-alvo',peso:20,n5:'A maioria do público é de alta e altíssima renda, investidores ou assessores',n1:'Público de massa ou jovem, sem perfil de investidor'},
-  {k:'B',nome:'Geografia',peso:10,n5:'Acontece no Rio de Janeiro',n1:'Acontece em outro estado, sem destaque nacional'},
-  {k:'C',nome:'Marca própria',peso:15,n5:'A BB Asset tem naming ou protagonismo claro',n1:'A marca se dilui ou só aparece o Banco do Brasil'},
-  {k:'D',nome:'Afinidade',peso:10,n5:'Ligação natural com patrimônio, longo prazo, cultura ou excelência',n1:'Nenhuma conexão, ou conflito de valores'},
-  {k:'E',nome:'Negócio e relacionamento',peso:15,n5:'Hospitalidade para clientes, ações com assessores ou geração de contatos mensurável',n1:'Nenhum mecanismo de relacionamento ou negócio'},
-  {k:'F',nome:'Alcance e mídia',peso:10,n5:'Audiência ampla e comprovada, com mídia garantida',n1:'Nenhum dado de audiência'},
-  {k:'G',nome:'Legado e reputação',peso:10,n5:'Legado cultural, educativo ou social, com baixo risco de imagem',n1:'Tema controverso ou efêmero'},
-  {k:'H',nome:'Mensurabilidade',peso:10,n5:'Traz KPIs, dados de público, relatórios e pesquisa',n1:'Não há como medir resultado'}
+/* ---------- Parâmetros da régua (versão 2, dez/2026) ---------- */
+const ORCAMENTO=24e6;          /* orçamento anual de patrocínios incentivados (R$) */
+const LIMITE_CONC=0.10;        /* limite de concentração por projeto */
+const NATUREZAS={
+  F1:{nome:'Alcance cultural',ex:'exposições, itinerâncias, mostras, festivais longos',publico:'Pessoas presentes por ano',unid:'por pessoa',meta:10,perfil:'pad'},
+  F2:{nome:'Grande evento presencial',ex:'feiras de arte, torneios, festivais de poucos dias',publico:'Pessoas presentes por ano',unid:'por pessoa',meta:40,perfil:'pad'},
+  F3:{nome:'Esporte e entretenimento de mídia',ex:'times, ligas, circuitos transmitidos',publico:'Pessoas únicas alcançadas por ano (TV, digital e presencial, sem dupla contagem)',unid:'por pessoa alcançada',meta:5,perfil:'pad'},
+  F4:{nome:'Relacionamento e mercado',ex:'hospitalidade, camarotes, congressos e encontros do setor',publico:'Convidados qualificados por ano (acessos)',unid:'por convidado',meta:300,perfil:'pad'},
+  F5:{nome:'Social e impacto',ex:'projetos esportivos e educativos de base',publico:'Beneficiários atendidos por ano',unid:'por beneficiário',meta:null,perfil:'soc'}
+};
+const QUALIDADE=[
+  {k:'Q1',nome:'Reputação e prestígio',n5:'Propriedade reconhecida nacionalmente, com histórico e boa imprensa',n1:'Desconhecida ou com histórico negativo'},
+  {k:'Q2',nome:'Tamanho e envolvimento do público',n5:'Público grande para a natureza, com dados auditados e alto envolvimento',n1:'Público pequeno, sem dado ou só de passagem'},
+  {k:'Q3',nome:'Visibilidade de mídia',n5:'Transmissão ou cobertura garantida em contrato, marca em posição nobre, nítida e duradoura, e relatório de exposição independente',n1:'Sem transmissão nem cobertura garantida, ou marca secundária e sem medição'},
+  {k:'Q4',nome:'Inventário de direitos',n5:'Contrapartidas amplas e descritas: naming, espaços, hospitalidade, conteúdo, dados, uso de imagem',n1:'Contrapartidas vagas ou só logotipo'},
+  {k:'Q5',nome:'Exclusividade e saturação',n5:'Patrocinador único ou com poucos parceiros, sem concorrentes',n1:'Muitas marcas disputando atenção, ou concorrente presente'},
+  {k:'Q6',nome:'Capacidade de execução e governança',n5:'Proponente com entregas comprovadas do mesmo porte e prestação de contas organizada',n1:'Sem histórico, entrega dependente de obra, licença ou terceiros'},
+  {k:'Q7',nome:'Sustentabilidade financeira',n5:'Várias fontes de receita; o projeto existe sem a BB Asset',n1:'A BB Asset é a única ou principal fonte'},
+  {k:'Q8',nome:'Preço justo',n5:'Preço igual ou abaixo de propriedades comparáveis',n1:'Muito acima dos comparáveis, ou sem base para comparar',preco:true},
+  {k:'Q9',nome:'Impacto social e legado',n5:'Legado cultural, educativo ou social mensurável',n1:'Efêmero, sem legado'}
 ];
+const PESOS_Q={F1:[15,15,10,10,10,15,5,10,10],F2:[15,15,15,15,10,10,5,10,5],F3:[10,15,25,15,10,10,5,10,0],F4:[15,10,5,25,10,15,5,15,0],F5:[10,5,5,5,5,20,15,10,25]};
+const ADERENCIA=[
+  {k:'A1',nome:'Público-alvo',n5:'A maioria do público é de alta e altíssima renda, investidores ou assessores',n1:'Público de massa ou jovem, sem perfil de investidor'},
+  {k:'A2',nome:'Geografia',n5:'Acontece no Rio de Janeiro',n1:'Outro estado, sem destaque nacional'},
+  {k:'A3',nome:'Marca própria',n5:'A BB Asset tem naming ou protagonismo claro',n1:'A marca se dilui ou só aparece o Banco do Brasil'},
+  {k:'A4',nome:'Ajuste de imagem',n5:'Ligação natural com patrimônio, longo prazo, cultura ou excelência, fácil de explicar ao público',n1:'Sem conexão, ou conflito de valores'},
+  {k:'A5',nome:'Relacionamento e negócio',n5:'Hospitalidade para clientes, ações com assessores, geração de contatos mensurável',n1:'Nenhum mecanismo de relacionamento ou negócio'},
+  {k:'A6',nome:'Potencial de ativação e conteúdo',n5:'Permite ações próprias, conteúdo para os canais da BB Asset e experiências para clientes, com custo de ativação previsto',n1:'Só exposição passiva'},
+  {k:'A7',nome:'Coerência com o portfólio',n5:'Ocupa um território que a BB Asset ainda não tem e que o conglomerado não ocupa',n1:'Repete um território já ocupado pela BB Asset ou pelo conglomerado'},
+  {k:'A8',nome:'Mensurabilidade',n5:'O proponente entrega KPIs, dados de público, relatórios e aceita pesquisa',n1:'Não há como medir resultado'}
+];
+const PESOS_A={pad:[20,10,15,10,15,10,10,10],soc:[5,10,15,20,5,15,15,15]};
+const RISCOS=[
+  {k:'execucao',nome:'Execução',txt:'A entrega depende de obra, licença, mudança de sede ou terceiros?'},
+  {k:'resultado',nome:'Resultado',txt:'O valor depende de desempenho esportivo, bilheteria ou audiência incerta?'},
+  {k:'financeiro',nome:'Financeiro',txt:'A BB Asset é a única ou principal financiadora?'},
+  {k:'reputacao',nome:'Reputação e regulação',txt:'Há risco de imagem, polêmica ou conflito com regras do setor?'},
+  {k:'contratual',nome:'Contratual',txt:'O contrato é longo, sem metas e sem cláusula de saída?'}
+];
+const GRAUS={A:{nome:'A · dado de terceiro ou auditado',f:1},B:{nome:'B · declarado com memória de cálculo ou histórico',f:0.75},C:{nome:'C · estimativa sem fonte',f:0.5}};
 const FILTROS=[
   {k:'conformidade',nome:'Conformidade',txt:'Proponente regular, sem conflito de interesse, dentro das regras de patrocínio da SECOM'},
   {k:'comunicacao',nome:'Comunicação de investimentos',txt:'Se fala de produtos ou investimento, segue as regras da ANBIMA e da CVM (se não fala, marque “sim”)'},
   {k:'exclusividade',nome:'Exclusividade de categoria',txt:'Nenhuma gestora, banco ou corretora concorrente com destaque, ou exclusividade garantida'},
   {k:'dados',nome:'Dados mínimos',txt:'Orçamento detalhado, contrapartidas descritas, público estimado com fonte e cronograma'},
-  {k:'concentracao',nome:'Concentração',txt:'Não passa de 10% do orçamento anual de patrocínio sem decisão da diretoria'}
+  {k:'concentracao',nome:'Concentração',txt:'Custo anual até 10% do orçamento de incentivados (R$ 2,4 mi sobre R$ 24 mi), salvo decisão da diretoria'}
 ];
-const FAIXAS_ALCANCE=[[10,5],[30,4],[100,3],[300,2]];      /* custo por pessoa (R$) → nota */
-const FAIXAS_RELAC=[[200,5],[500,4],[1000,3],[2000,2]];    /* custo por convidado (R$) → nota */
 const DECISOES=[[3.5,'aprovar','Aprovar'],[2.8,'condicoes','Aprovar com condições'],[2.0,'renegociar','Renegociar'],[-1,'recusar','Recusar como está']];
-const CATEGORIAS=['Cultura','Esporte','Experiência de marca','Negócios e mercado','Social e educação','Outro'];
+const MATRIZ={seguir:'Seguir: a faixa do índice decide',outra:'Indicar a outra empresa do conglomerado',formato:'Renegociar o formato',recusar:'Recusar'};
 
 /* ---------- Cálculo ---------- */
+const nota=x=>{const n=x&&x.n;return n>=1&&n<=5?n:null;};
+const media=(lista,pesos,notas)=>{let s=0,t=0;lista.forEach((c,i)=>{const w=pesos[i];if(!w)return;s+=w*(notas[c.k]??1);t+=w;});return t?s/t:1;};
+const faixa=iv=>DECISOES.find(d=>iv>=d[0]);
+function indiceDe(Q,A,E,R){return(0.3*Q+0.4*A+0.3*E)*(1-0.1*(R-1));}
+function eficiencia(nat,custo,publico,grau){
+  const N=NATUREZAS[nat];const fator=(GRAUS[grau]||GRAUS.C).f;
+  const efetivo=publico>0?publico*fator:0;
+  const cpp=custo>0&&efetivo>0?custo/efetivo:null;
+  if(nat==='F5')return{ef:3,cpp,efetivo,fator};
+  if(cpp===null)return{ef:1,cpp,efetivo,fator};
+  const m=N.meta;const ef=cpp<=m?5:cpp<=2*m?4:cpp<=4*m?3:cpp<=8*m?2:1;
+  return{ef,cpp,efetivo,fator};
+}
 function calcular(a){
-  const notas=a.notas||{};
-  let ader=0,semNota=0;
-  CRITERIOS.forEach(c=>{let n=notas[c.k]&&notas[c.k].n;if(!(n>=1&&n<=5)){n=1;semNota++;}ader+=c.peso*n;});
-  ader=ader/100;
+  if(a.metodo==='v1'||(!a.natureza&&a.notas))return calcularV1(a);
+  const nat=NATUREZAS[a.natureza]?a.natureza:null;
+  const natK=nat||'F1';const N=NATUREZAS[natK];
+  const pq=PESOS_Q[natK],pa=PESOS_A[N.perfil];
+  const nq={},na={};let semNota=0;
+  QUALIDADE.forEach((c,i)=>{const n=nota((a.q||{})[c.k]);nq[c.k]=n;if(pq[i]&&n===null)semNota++;});
+  ADERENCIA.forEach((c,i)=>{const n=nota((a.ad||{})[c.k]);na[c.k]=n;if(pa[i]&&n===null)semNota++;});
+  const Q=media(QUALIDADE,pq,nq),A=media(ADERENCIA,pa,na);
   const custo=(a.custoAnual||0)+(a.ativacaoAnual||0);
-  const base=a.lente==='relacionamento'?a.convidadosAno:a.pessoasAno;
-  let cpp=null,ef=1;
-  if(custo>0&&base>0){cpp=custo/base;const fx=a.lente==='relacionamento'?FAIXAS_RELAC:FAIXAS_ALCANCE;ef=1;for(const[lim,nota]of fx){if(cpp<=lim){ef=nota;break;}}}
-  let risco=a.risco&&a.risco.n;const riscoSemNota=!(risco>=1&&risco<=5);if(riscoSemNota)risco=5;
-  const fator=1-0.1*(risco-1);
-  const indice=(0.6*ader+0.4*ef)*fator;
-  const dec=DECISOES.find(d=>indice>=d[0]);
+  const e=eficiencia(natK,custo,a.publicoAno||0,a.grau);
+  const rn=RISCOS.map(r=>nota((a.riscos||{})[r.k]));
+  const riscoSem=rn.filter(x=>x===null).length;
+  const rv=rn.map(x=>x??5);
+  let R=Math.round(rv.reduce((s,x)=>s+x,0)/rv.length+1e-9);if(Math.max(...rv)===5)R=Math.max(R,4);
+  const fator=1-0.1*(R-1);
+  const iv=indiceDe(Q,A,e.ef,R);
   const fil=a.filtros||{};
   const falhou=FILTROS.filter(f=>fil[f.k]==='nao').map(f=>f.nome);
   const pendentes=FILTROS.filter(f=>fil[f.k]!=='sim'&&fil[f.k]!=='nao').map(f=>f.nome);
-  return{ader:Math.round(ader*100)/100,ef,risco,riscoSemNota,fator,custo,cpp,indice:Math.round(indice*100)/100,decisao:dec[1],decisaoTxt:dec[2],falhou,pendentes,semNota};
+  const fx=faixa(iv);
+  const decisao=falhou.length?'devolver':fx[1],decisaoTxt=falhou.length?'Devolver (filtro)':fx[2];
+  const matriz=Q>=3?(A>=3?'seguir':'outra'):(A>=3?'formato':'recusar');
+  /* teste de sensibilidade: ±1 no critério de maior peso de cada camada */
+  const iq=pq.indexOf(Math.max(...pq)),ia=pa.indexOf(Math.max(...pa));
+  const kq=QUALIDADE[iq].k,ka=ADERENCIA[ia].k;let sensivel=false;
+  for(const d of[-1,1]){
+    const q2=Object.assign({},nq,{[kq]:Math.min(5,Math.max(1,(nq[kq]??1)+d))});
+    const a2=Object.assign({},na,{[ka]:Math.min(5,Math.max(1,(na[ka]??1)+d))});
+    if(faixa(indiceDe(media(QUALIDADE,pq,q2),A,e.ef,R))[1]!==fx[1])sensivel=true;
+    if(faixa(indiceDe(Q,media(ADERENCIA,pa,a2),e.ef,R))[1]!==fx[1])sensivel=true;
+  }
+  /* alertas */
+  const alertas=[];
+  const criticos=[...QUALIDADE.filter((c,i)=>pq[i]>=15&&(nq[c.k]??1)===1).map(c=>c.k),...ADERENCIA.filter((c,i)=>pa[i]>=15&&(na[c.k]??1)===1).map(c=>c.k)];
+  if(criticos.length)alertas.push('Critério de peso alto com nota 1 ou sem nota: '+criticos.join(', '));
+  if(!(a.publicoAno>0))alertas.push('Público sem dado');else if((a.grau||'C')==='C')alertas.push('Público com grau C (estimativa sem fonte)');
+  if(rn.some(x=>x===5))alertas.push('Dimensão de risco com nota 5');
+  if(custo>ORCAMENTO*LIMITE_CONC)alertas.push('Custo anual acima de 10% do orçamento de incentivados ('+Math.round(custo/ORCAMENTO*100)+'%)');
+  if((a.anos||0)>2&&a.saida!=='sim')alertas.push('Contrato de mais de dois anos sem cláusula de saída confirmada');
+  if(a.ativacaoAnual===null||a.ativacaoAnual===undefined)alertas.push('Proposta sem custo de ativação');
+  if(a.usaAVE)alertas.push('“Retorno de mídia” em reais usado como argumento de valor');
+  if(!nat)alertas.push('Natureza do projeto não escolhida: usando F1 só para o cálculo');
+  const r2=v=>Math.round(v*100)/100;
+  return{v:2,nat:natK,natEscolhida:!!nat,Q:r2(Q),A:r2(A),ef:e.ef,cpp:e.cpp,efetivo:e.efetivo,fatorGrau:e.fator,meta:N.meta,unid:N.unid,
+    risco:R,riscoSem,fator,custo,indice:r2(iv),faixa:fx[1],faixaTxt:fx[2],decisao,decisaoTxt,matriz,matrizTxt:MATRIZ[matriz],
+    falhou,pendentes,semNota,sensivel,alertas,conc:custo/ORCAMENTO};
+}
+/* Avaliações feitas na régua antiga (v1): só para leitura no ranking */
+const V1_CRIT=[['A',20],['B',10],['C',15],['D',10],['E',15],['F',10],['G',10],['H',10]];
+function calcularV1(a){
+  const no=a.notas||{};let ader=0;V1_CRIT.forEach(([k,p])=>{const n=nota(no[k]);ader+=p*(n||1);});ader/=100;
+  const custo=(a.custoAnual||0)+(a.ativacaoAnual||0);const base=a.lente==='relacionamento'?a.convidadosAno:a.pessoasAno;
+  let cpp=null,ef=1;const fx=a.lente==='relacionamento'?[[200,5],[500,4],[1000,3],[2000,2]]:[[10,5],[30,4],[100,3],[300,2]];
+  if(custo>0&&base>0){cpp=custo/base;for(const[l,n]of fx){if(cpp<=l){ef=n;break;}}}
+  let R=nota(a.risco)||5;const iv=(0.6*ader+0.4*ef)*(1-0.1*(R-1));const f=faixa(iv);
+  const fil=a.filtros||{};const falhou=FILTROS.filter(x=>fil[x.k]==='nao').map(x=>x.nome);
+  return{v:1,nat:'',Q:null,A:Math.round(ader*100)/100,ef,cpp,risco:R,custo,indice:Math.round(iv*100)/100,faixa:f[1],faixaTxt:f[2],decisao:f[1],decisaoTxt:f[2],matriz:'',matrizTxt:'Régua antiga: reavaliar',falhou,pendentes:[],alertas:['Avaliação feita na régua antiga: abra e revise para a versão 2'],semNota:0,sensivel:false,unid:a.lente==='relacionamento'?'por convidado':'por pessoa'};
+}
+/* Converte uma avaliação v1 para a ficha v2 (aproveita o que tem correspondência) */
+function migrar(a){
+  const b=nova();['id','nome','proponente','local','periodo','resumo','custoAnual','ativacaoAnual','anos','evidencias','pendencias','criadoEm','criadoPor','origem'].forEach(k=>{if(a[k]!==undefined)b[k]=a[k];});
+  b.filtros=Object.assign(b.filtros,a.filtros||{});
+  b.publicoAno=a.lente==='relacionamento'?(a.convidadosAno??null):(a.pessoasAno??null);
+  b.fontePublico=a.fontePublico||'';
+  if(a.lente==='relacionamento')b.natureza='F4';else if(a.categoria==='Cultura')b.natureza='F1';else if(a.categoria==='Social e educação')b.natureza='F5';
+  const no=a.notas||{};const mapa={A:'A1',B:'A2',C:'A3',D:'A4',E:'A5',H:'A8'};
+  Object.entries(mapa).forEach(([o,d])=>{if(no[o])b.ad[d]={n:nota(no[o]),m:no[o].m||''};});
+  if(no.F)b.q.Q3={n:nota(no.F),m:no.F.m||''};if(no.G)b.q.Q9={n:nota(no.G),m:no.G.m||''};
+  if(a.risco&&a.risco.m)b.riscos.execucao.m='Risco geral na régua antiga: nota '+(a.risco.n||'—')+'. '+a.risco.m;
+  b.migrada=true;return b;
 }
 
 /* ---------- Firebase ---------- */
@@ -254,16 +356,19 @@ async function salvar(){
   const a=S.atual;if(!a)return;
   if(!podeEditar()){toast('Seu perfil é somente leitura.');return;}
   if(!String(a.nome||'').trim()){toast('Dê um nome ao projeto antes de salvar.');$('#f-nome')&&$('#f-nome').focus();return;}
+  if(!a.natureza){toast('Escolha a natureza do projeto antes de salvar.');$('#f-nat')&&$('#f-nat').focus();return;}
   const c=calcular(a);
   const agora=new Date().toISOString();
   const doc=JSON.parse(JSON.stringify(Object.assign({},a,{
-    calc:{ader:c.ader,ef:c.ef,risco:c.risco,custo:c.custo,cpp:c.cpp,indice:c.indice,decisao:c.decisao,falhou:c.falhou,pendentes:c.pendentes},
-    metodo:'v1',atualizadoEm:agora,atualizadoPor:login()
+    calc:{Q:c.Q,A:c.A,ef:c.ef,risco:c.risco,custo:c.custo,cpp:c.cpp,indice:c.indice,faixa:c.faixa,decisao:c.decisao,matriz:c.matriz,sensivel:c.sensivel,alertas:c.alertas,falhou:c.falhou,pendentes:c.pendentes},
+    metodo:'v2',atualizadoEm:agora,atualizadoPor:login()
   })));
   if(!doc.criadoEm){doc.criadoEm=agora;doc.criadoPor=login();}
-  delete doc.id;
+  delete doc.id;delete doc.migrada;
+  /* campos da régua antiga não seguem para a versão 2 */
+  ['notas','risco','lente','pessoasAno','convidadosAno','categoria'].forEach(k=>delete doc[k]);
   try{await F.writeBatch(db).set(F.doc(db,COL,a.id),doc).commit();
-    a.criadoEm=doc.criadoEm;a.criadoPor=doc.criadoPor;S.sujo=false;toast('Avaliação salva.');}
+    a.criadoEm=doc.criadoEm;a.criadoPor=doc.criadoPor;a.metodo='v2';delete a.migrada;S.sujo=false;toast('Avaliação salva.');}
   catch(e){console.error(e);toast(e&&e.code==='permission-denied'?'O Firebase recusou a gravação: falta liberar a coleção "avaliacoes" nas regras. Veja a aba Como funciona.':'Não foi possível salvar. Verifique a conexão.');}
 }
 async function excluir(){
@@ -275,15 +380,22 @@ async function excluir(){
 
 /* ---------- Modelo de avaliação vazia ---------- */
 function nova(){
-  const notas={};CRITERIOS.forEach(c=>notas[c.k]={n:null,m:''});
-  const filtros={};FILTROS.forEach(f=>filtros[f.k]='pendente');
-  return{id:novoId(),nome:'',proponente:'',categoria:'',local:'',periodo:'',resumo:'',
-    custoAnual:null,ativacaoAnual:null,anos:null,pessoasAno:null,convidadosAno:null,fontePublico:'',lente:'alcance',
-    filtros,notas,risco:{n:null,m:''},pendencias:'',evidencias:'',origem:'manual'};
+  const q={},ad={},riscos={},filtros={};
+  QUALIDADE.forEach(c=>q[c.k]={n:null,m:''});ADERENCIA.forEach(c=>ad[c.k]={n:null,m:''});RISCOS.forEach(r=>riscos[r.k]={n:null,m:''});FILTROS.forEach(f=>filtros[f.k]='pendente');
+  return{id:novoId(),metodo:'v2',nome:'',proponente:'',natureza:'',local:'',periodo:'',resumo:'',
+    custoAnual:null,ativacaoAnual:null,anos:null,publicoAno:null,grau:'C',fontePublico:'',saida:'pendente',usaAVE:false,
+    filtros,q,ad,riscos,pendencias:'',evidencias:'',origem:'manual'};
+}
+function completar(a){
+  const b=nova();
+  ['q','ad','riscos'].forEach(g=>{a[g]=Object.assign({},b[g],a[g]||{});Object.keys(a[g]).forEach(k=>{if(!a[g][k]||typeof a[g][k]!=='object')a[g][k]={n:null,m:''};});});
+  a.filtros=Object.assign({},b.filtros,a.filtros||{});
+  if(!a.grau)a.grau='C';if(!a.saida)a.saida='pendente';
+  return a;
 }
 
 /* ---------- Importação de preenchimento (JSON de uma IA ou do Claude) ---------- */
-const NOTA=v=>{const n=Math.round(Number(v));return n>=1&&n<=5?n:null;};
+const NOTA=v=>{if(v===null||v===undefined||v==='')return null;const n=Math.round(Number(v));return n>=1&&n<=5?n:null;};
 const FIL=v=>{v=String(v??'').toLowerCase().trim();if(['sim','s','yes','true','ok'].includes(v))return 'sim';if(['nao','não','n','no','false'].includes(v))return 'nao';return 'pendente';};
 const TXT=(v,max=2000)=>typeof v==='string'?v.trim().slice(0,max):(Array.isArray(v)?v.filter(x=>typeof x==='string').map(x=>'• '+x.trim()).join('\n').slice(0,max):'');
 function extrairJSON(txt){
@@ -293,67 +405,103 @@ function extrairJSON(txt){
   return JSON.parse(txt.slice(i,j+1));
 }
 function importar(o,base){
-  const a=base?JSON.parse(JSON.stringify(base)):nova();const prob=[];
-  const p=o.projeto||{},c=o.custos||{},pu=o.publico||{},fi=o.filtros||{},no=o.notas||{},ri=o.risco||{};
+  const a=base?completar(JSON.parse(JSON.stringify(base))):nova();const prob=[];
+  const p=o.projeto||{},c=o.custos||{},pu=o.publico||{},fi=o.filtros||{},ct=o.contrato||{};
   const set=(k,v)=>{if(v!==null&&v!==undefined&&v!=='')a[k]=v;};
   set('nome',TXT(p.nome,200));set('proponente',TXT(p.proponente,200));set('local',TXT(p.local,200));set('periodo',TXT(p.periodo,200));set('resumo',TXT(p.resumo,1500));
-  if(p.categoria){const cat=CATEGORIAS.find(x=>x.toLowerCase()===String(p.categoria).toLowerCase());set('categoria',cat||'Outro');}
+  const nat=String(p.natureza||'').toUpperCase().match(/F[1-5]/);if(nat)a.natureza=nat[0];
   let anual=numero(c.custo_anual);const total=numero(c.valor_total),anos=numero(c.anos);
   if(anual===null&&total!==null&&anos)anual=total/anos;
-  set('custoAnual',anual);set('ativacaoAnual',numero(c.ativacao_anual));set('anos',anos);
-  set('pessoasAno',numero(pu.pessoas_ano));set('convidadosAno',numero(pu.convidados_ano));set('fontePublico',TXT(pu.fonte,500));
-  if(pu.lente==='relacionamento'||pu.lente==='alcance')a.lente=pu.lente;
+  set('custoAnual',anual);if(c.ativacao_anual!==undefined)a.ativacaoAnual=numero(c.ativacao_anual);set('anos',anos);
+  let pub=numero(pu.por_ano);
+  if(pub===null)pub=numero(pu.convidados_ano)??numero(pu.pessoas_ano);   /* formato antigo */
+  set('publicoAno',pub);
+  const g=String(pu.grau||'').toUpperCase().trim();if(GRAUS[g])a.grau=g;
+  set('fontePublico',TXT(pu.fonte,500));
   FILTROS.forEach(f=>{const v=fi[f.k]??fi[{comunicacao:'comunicacao_investimentos',dados:'dados_minimos'}[f.k]];if(v!==undefined)a.filtros[f.k]=FIL(v);});
-  CRITERIOS.forEach(cr=>{const x=no[cr.k]||no[cr.k.toLowerCase()];if(x){a.notas[cr.k]={n:NOTA(x.nota),m:TXT(x.motivo,600)};}});
-  if(ri&&(ri.nota!==undefined||ri.motivo))a.risco={n:NOTA(ri.nota),m:TXT(ri.motivo,600)};
+  const ql=o.qualidade||{},ad=o.aderencia||{},ri=o.risco||{};
+  QUALIDADE.forEach(cr=>{const x=ql[cr.k]||ql[cr.k.toLowerCase()];if(x)a.q[cr.k]={n:NOTA(x.nota),m:TXT(x.motivo,600)};});
+  ADERENCIA.forEach(cr=>{const x=ad[cr.k]||ad[cr.k.toLowerCase()];if(x)a.ad[cr.k]={n:NOTA(x.nota),m:TXT(x.motivo,600)};});
+  RISCOS.forEach(r=>{const x=ri[r.k];if(x&&typeof x==='object')a.riscos[r.k]={n:NOTA(x.nota),m:TXT(x.motivo,600)};});
+  /* formato antigo (notas A–H e risco único) */
+  if(o.notas&&!o.aderencia){const mapa={A:'A1',B:'A2',C:'A3',D:'A4',E:'A5',H:'A8'};Object.entries(mapa).forEach(([k,d])=>{const x=o.notas[k];if(x)a.ad[d]={n:NOTA(x.nota),m:TXT(x.motivo,600)};});
+    if(o.notas.F)a.q.Q3={n:NOTA(o.notas.F.nota),m:TXT(o.notas.F.motivo,600)};if(o.notas.G)a.q.Q9={n:NOTA(o.notas.G.nota),m:TXT(o.notas.G.motivo,600)};
+    prob.push('O preenchimento veio no formato antigo: só parte das notas foi aproveitada.');}
+  const cs=FIL(ct.clausula_saida);if(ct.clausula_saida!==undefined)a.saida=cs;
+  if(ct.usa_retorno_midia!==undefined)a.usaAVE=ct.usa_retorno_midia===true||FIL(ct.usa_retorno_midia)==='sim';
   set('pendencias',TXT(o.pendencias,2000));set('evidencias',TXT(o.evidencias,3000));
   a.origem='ia';
   if(!a.nome)prob.push('O nome do projeto não veio no preenchimento.');
+  if(!a.natureza)prob.push('A natureza do projeto não veio: escolha antes de salvar.');
   if(a.custoAnual===null)prob.push('Custo anual não informado: a eficiência fica com nota 1.');
-  if(a.lente==='alcance'&&a.pessoasAno===null)prob.push('Público anual não informado: a eficiência fica com nota 1.');
-  if(a.lente==='relacionamento'&&a.convidadosAno===null)prob.push('Convidados por ano não informados: a eficiência fica com nota 1.');
-  const sem=CRITERIOS.filter(cr=>!a.notas[cr.k].n).map(cr=>cr.k);if(sem.length)prob.push('Critérios sem nota (contam como 1): '+sem.join(', ')+'.');
-  if(!a.risco.n)prob.push('Risco sem nota: conta como 5 até alguém avaliar.');
+  if(a.publicoAno===null)prob.push('Público por ano não informado: a eficiência fica com nota 1.');
+  const c2=calcular(a);
+  if(c2.semNota)prob.push(c2.semNota+' critério'+(c2.semNota>1?'s':'')+' sem nota (contam como 1).');
+  if(c2.riscoSem)prob.push(c2.riscoSem+' dimens'+(c2.riscoSem>1?'ões':'ão')+' de risco sem nota (contam como 5).');
   return{a,prob};
 }
 
 /* ---------- Comando para qualquer IA ---------- */
 function comandoIA(){
-  const crit=CRITERIOS.map(c=>`- ${c.k}. ${c.nome} (peso ${c.peso}%): nota 5 quando ${c.n5.charAt(0).toLowerCase()+c.n5.slice(1)}; nota 1 quando ${c.n1.charAt(0).toLowerCase()+c.n1.slice(1)}.`).join('\n');
+  const low=s=>s.charAt(0).toLowerCase()+s.slice(1);
+  const nat=Object.entries(NATUREZAS).map(([k,n])=>`- ${k} ${n.nome} (${n.ex}). Público que conta: ${low(n.publico)}.`).join('\n');
+  const q=QUALIDADE.map(c=>`- ${c.k} ${c.nome}: nota 5 quando ${low(c.n5)}; nota 1 quando ${low(c.n1)}.`).join('\n');
+  const ad=ADERENCIA.map(c=>`- ${c.k} ${c.nome}: nota 5 quando ${low(c.n5)}; nota 1 quando ${low(c.n1)}.`).join('\n');
+  const ri=RISCOS.map(r=>`- ${r.k}: ${r.txt}`).join('\n');
   const fil=FILTROS.map(f=>`- ${f.k}: ${f.txt}.`).join('\n');
   return `Você vai analisar a proposta de patrocínio anexa para a BB Asset, gestora de recursos do conglomerado Banco do Brasil, e devolver os dados no formato JSON abaixo, para preencher automaticamente uma ficha de avaliação.
 
-Contexto da BB Asset para 2027: prioridade para público de alta e altíssima renda, investidores e assessores; foco no Rio de Janeiro; interesse em dar identidade própria à marca BB Asset (e não só à marca Banco do Brasil).
+Contexto da BB Asset para 2027: prioridade para público de alta e altíssima renda, investidores e assessores; foco no Rio de Janeiro; interesse em dar identidade própria à marca BB Asset (e não só à marca Banco do Brasil). O orçamento anual de patrocínios incentivados é de cerca de R$ 24 milhões.
 
 Regras obrigatórias:
 1. Use apenas o que está no documento. Não invente valores, públicos, datas ou nomes. Quando a informação não estiver no documento, use null.
-2. Valores em reais, como número (ex.: 1500000). Se o documento só der o valor total de um contrato plurianual, preencha valor_total e anos e deixe custo_anual null.
-3. pessoas_ano é o público anual estimado (presencial mais audiência comprovada, se houver). convidados_ano é o número de acessos de convidados da BB Asset por ano, quando o projeto for de hospitalidade (camarote, área VIP, jantares).
-4. lente: "relacionamento" quando o objetivo principal é receber convidados; "alcance" nos demais casos.
-5. Notas de 1 a 5, inteiras, seguindo os critérios abaixo. Se não houver base no documento para dar nota, use null. Em cada nota, explique o motivo em uma frase e cite a página do documento quando possível.
-6. filtros: responda "sim", "nao" ou "pendente". Use "pendente" quando o documento não permitir concluir.
-7. risco: de 1 (baixo) a 5 (muito alto), considerando execução, dependência de resultado (esportivo, bilheteria), dependência financeira da BB Asset, reputação e regulação, e prazo do contrato.
-8. evidencias: até 6 trechos copiados literalmente do documento, com no máximo 25 palavras cada, que sustentem os números principais.
-9. pendencias: o que falta no documento para uma decisão.
-10. Responda só com o JSON, sem texto antes ou depois.
+2. Valores em reais, como número (ex.: 1500000). Se o documento só der o valor total de um contrato plurianual, preencha valor_total e anos e deixe custo_anual null. ativacao_anual é o que a BB Asset gastaria além da cota; se o documento não disser, use null.
+3. Classifique o projeto em uma natureza (F1 a F5). Quando tiver duas, escolha a que concentra a maior parte do custo.
+4. publico.por_ano é o público anual que conta para a natureza escolhida. Não use seguidores, impressões nem "alcance potencial".
+5. publico.grau: "A" se o número vem de terceiro ou é auditado (bilheteria, catraca, instituto de audiência); "B" se é declarado com memória de cálculo ou histórico de edições anteriores; "C" se é estimativa sem fonte.
+6. Notas de 1 a 5, inteiras, seguindo as âncoras abaixo. Se não houver base no documento para dar nota, use null. Em cada nota, explique o motivo em uma frase e cite a página do documento quando possível.
+7. A visibilidade de mídia (Q3) avalia a qualidade da exposição (transmissão garantida, posição, nitidez, duração, medição independente). "Retorno de mídia" ou "valor equivalente em publicidade" em reais não aumenta a nota; se o documento usar esse argumento, marque contrato.usa_retorno_midia como true.
+8. filtros e contrato.clausula_saida: responda "sim", "nao" ou "pendente". Use "pendente" quando o documento não permitir concluir.
+9. risco: nota de 1 (baixo) a 5 (muito alto) em cada uma das cinco dimensões.
+10. evidencias: até 6 trechos copiados literalmente do documento, com no máximo 25 palavras cada, que sustentem os números principais.
+11. pendencias: o que falta no documento para uma decisão.
+12. Responda só com o JSON, sem texto antes ou depois.
 
-Critérios de aderência:
-${crit}
+Naturezas:
+${nat}
+
+Camada 1, qualidade da propriedade:
+${q}
+
+Camada 2, aderência à BB Asset:
+${ad}
+
+Risco (dimensões):
+${ri}
 
 Filtros eliminatórios:
 ${fil}
 
 Formato da resposta:
 {
-  "projeto": {"nome": "", "proponente": "", "categoria": "Cultura | Esporte | Experiência de marca | Negócios e mercado | Social e educação | Outro", "local": "", "periodo": "", "resumo": ""},
+  "projeto": {"nome": "", "proponente": "", "natureza": "F1 | F2 | F3 | F4 | F5", "local": "", "periodo": "", "resumo": ""},
   "custos": {"valor_total": null, "anos": null, "custo_anual": null, "ativacao_anual": null},
-  "publico": {"pessoas_ano": null, "convidados_ano": null, "fonte": "", "lente": "alcance"},
+  "publico": {"por_ano": null, "grau": "A | B | C", "fonte": ""},
   "filtros": {"conformidade": "pendente", "comunicacao": "pendente", "exclusividade": "pendente", "dados": "pendente", "concentracao": "pendente"},
-  "notas": {
-    "A": {"nota": null, "motivo": ""}, "B": {"nota": null, "motivo": ""}, "C": {"nota": null, "motivo": ""}, "D": {"nota": null, "motivo": ""},
-    "E": {"nota": null, "motivo": ""}, "F": {"nota": null, "motivo": ""}, "G": {"nota": null, "motivo": ""}, "H": {"nota": null, "motivo": ""}
+  "qualidade": {
+    "Q1": {"nota": null, "motivo": ""}, "Q2": {"nota": null, "motivo": ""}, "Q3": {"nota": null, "motivo": ""},
+    "Q4": {"nota": null, "motivo": ""}, "Q5": {"nota": null, "motivo": ""}, "Q6": {"nota": null, "motivo": ""},
+    "Q7": {"nota": null, "motivo": ""}, "Q8": {"nota": null, "motivo": ""}, "Q9": {"nota": null, "motivo": ""}
   },
-  "risco": {"nota": null, "motivo": ""},
+  "aderencia": {
+    "A1": {"nota": null, "motivo": ""}, "A2": {"nota": null, "motivo": ""}, "A3": {"nota": null, "motivo": ""}, "A4": {"nota": null, "motivo": ""},
+    "A5": {"nota": null, "motivo": ""}, "A6": {"nota": null, "motivo": ""}, "A7": {"nota": null, "motivo": ""}, "A8": {"nota": null, "motivo": ""}
+  },
+  "risco": {
+    "execucao": {"nota": null, "motivo": ""}, "resultado": {"nota": null, "motivo": ""}, "financeiro": {"nota": null, "motivo": ""},
+    "reputacao": {"nota": null, "motivo": ""}, "contratual": {"nota": null, "motivo": ""}
+  },
+  "contrato": {"clausula_saida": "pendente", "usa_retorno_midia": false},
   "evidencias": [],
   "pendencias": []
 }`;
@@ -385,43 +533,57 @@ function telaRanking(){
       <label class="muted" style="font-size:13px;font-weight:700">Ordenar por <select id="ordem" style="width:auto;margin-left:6px">${[['indice','Índice'],['custo','Custo anual'],['nome','Nome'],['data','Atualização']].map(([k,t])=>`<option value="${k}"${S.ordem===k?' selected':''}>${t}</option>`).join('')}</select></label>
       <button class="btn" data-acao="csv"${rows.length?'':' disabled'}>Exportar planilha</button>
     </div>
-    ${rows.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Projeto</th><th>Custo anual</th><th>Custo por pessoa</th><th>Aderência</th><th>Eficiência</th><th>Risco</th><th>Índice</th><th>Decisão</th><th>Filtros</th></tr></thead><tbody>
+    ${rows.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Projeto</th><th>Custo anual</th><th>Custo efetivo</th><th>Q</th><th>A</th><th>E</th><th>R</th><th>Índice</th><th>Decisão</th><th>Matriz</th><th>Alertas</th></tr></thead><tbody>
     ${rows.map((r,i)=>`<tr data-abrir="${esc(r.a.id)}"><td class="num">${i+1}</td>
-      <td><b>${esc(r.a.nome||'Sem nome')}</b>${r.a.origem==='ia'?'<span class="origem">pré-preenchida</span>':''}<div class="muted" style="font-size:12.5px">${esc([r.a.categoria,r.a.proponente].filter(Boolean).join(' · '))}</div></td>
+      <td><b>${esc(r.a.nome||'Sem nome')}</b>${r.a.origem==='ia'?'<span class="origem">pré-preenchida</span>':''}${r.c.v===1?'<span class="origem">régua antiga</span>':''}<div class="muted" style="font-size:12.5px">${esc([r.c.nat&&NATUREZAS[r.c.nat]?r.c.nat+' '+NATUREZAS[r.c.nat].nome:'',r.a.proponente].filter(Boolean).join(' · '))}</div></td>
       <td class="num">${r.c.custo?compact(r.c.custo):'—'}</td>
-      <td class="num">${r.c.cpp!==null?brl(r.c.cpp)+(r.a.lente==='relacionamento'?' por convidado':''):'sem dado'}</td>
-      <td class="num">${d2(r.c.ader)}</td><td class="num">${r.c.ef}</td><td class="num">${r.c.risco}${r.c.riscoSemNota?'*':''}</td>
+      <td class="num">${r.c.cpp!==null?brl(r.c.cpp)+'<div class="muted" style="font-size:12px">'+esc(r.c.unid)+'</div>':'sem dado'}</td>
+      <td class="num">${r.c.Q===null?'—':d2(r.c.Q)}</td><td class="num">${d2(r.c.A)}</td><td class="num">${r.c.ef}</td><td class="num">${r.c.risco}</td>
       <td><div style="display:flex;align-items:center;gap:8px"><b class="num">${d2(r.c.indice)}</b><div class="barra" style="flex:1"><i style="width:${Math.max(0,Math.min(100,r.c.indice/5*100))}%"></i></div></div></td>
-      <td>${pill(r.c.decisao,r.c.decisaoTxt)}</td>
-      <td style="font-size:12.5px">${r.c.falhou.length?`<span style="color:var(--bad);font-weight:700">Falhou: ${esc(r.c.falhou.join(', '))}</span>`:r.c.pendentes.length?`<span style="color:var(--warn);font-weight:700">${r.c.pendentes.length} pendente${r.c.pendentes.length>1?'s':''}</span>`:'<span style="color:var(--ok);font-weight:700">Todos atendidos</span>'}</td></tr>`).join('')}
+      <td>${pill(r.c.decisao,r.c.decisaoTxt)}${r.c.sensivel?'<div class="muted" style="font-size:12px;margin-top:3px">decisão sensível</div>':''}</td>
+      <td style="font-size:12.5px">${esc(r.c.matrizTxt)}</td>
+      <td style="font-size:12.5px">${r.c.falhou.length?`<span style="color:var(--bad);font-weight:700">Filtro: ${esc(r.c.falhou.join(', '))}</span><br>`:''}${r.c.alertas.length?`<span style="color:var(--warn);font-weight:700">${r.c.alertas.length} alerta${r.c.alertas.length>1?'s':''}</span>`:'<span style="color:var(--ok);font-weight:700">Sem alertas</span>'}</td></tr>`).join('')}
     </tbody></table></div>
-    <p class="muted" style="font-size:12.5px;margin-top:10px">${rows.length} avaliaç${rows.length>1?'ões':'ão'} · custo anual somado ${compact(total)}. * Risco sem nota conta como 5 até alguém avaliar.</p>`
+    <p class="muted" style="font-size:12.5px;margin-top:10px">${rows.length} avaliaç${rows.length>1?'ões':'ão'} · custo anual somado ${compact(total)} (${Math.round(total/ORCAMENTO*100)}% do orçamento de incentivados de ${compact(ORCAMENTO)}).</p>`
     :`<div class="card vazio">Nenhuma avaliação ainda.${podeEditar()?' Use “Nova avaliação” ou “Importar preenchimento”.':''}</div>`}`;
 }
 function campo(id,rot,val,dica,tipo='text',extra=''){return `<label class="campo" for="${id}">${rot}${dica?`<span class="dica">${dica}</span>`:''}<input type="${tipo}" id="${id}" value="${esc(val??'')}" ${extra}${podeEditar()?'':' disabled'}></label>`;}
+function blocoCriterios(lista,pesos,grupo,notas,ro){
+  return lista.map((cr,i)=>{const w=pesos[i],n=notas[cr.k]||{};
+    if(!w)return `<div class="crit na"><div><div class="nome">${cr.k} ${cr.nome} <span class="muted" style="font-weight:600">· não se aplica a esta natureza</span></div></div><div></div></div>`;
+    return `<div class="crit"><div><div class="nome">${cr.k} ${cr.nome} <span class="muted" style="font-weight:600">· peso ${w}%</span>${cr.preco?' <span class="tag">pontue por último</span>':''}</div><div class="ancora"><b>5:</b> ${cr.n5}. <b>1:</b> ${cr.n1}.</div><textarea data-motivo="${grupo}:${cr.k}" placeholder="Por que esta nota? Qual a evidência?"${ro}>${esc(n.m||'')}</textarea></div>
+      <div><div class="notas" data-nota="${grupo}:${cr.k}">${[1,2,3,4,5].map(v=>`<button type="button" data-v="${v}" aria-pressed="${n.n===v}"${ro}>${v}</button>`).join('')}<button type="button" class="nd" data-v="" aria-pressed="${!n.n}"${ro}>sem dado</button></div></div></div>`;}).join('');
+}
 function telaFicha(){
   if(!S.atual)S.atual=nova();
   const a=S.atual,ro=podeEditar()?'':' disabled',c=$('#corpo');
+  const natK=NATUREZAS[a.natureza]?a.natureza:'F1',N=NATUREZAS[natK];
   c.innerHTML=`<div class="ficha"><div>
     <div class="card"><div class="acoes" style="justify-content:space-between"><div><h2>${a.criadoEm?'Editar avaliação':'Nova avaliação'}${a.origem==='ia'?'<span class="origem">pré-preenchida por IA: revise antes de decidir</span>':''}</h2>
-      ${a.criadoEm?`<p class="sub">Criada por ${esc(a.criadoPor||'')} · atualizada ${a.atualizadoEm?new Date(a.atualizadoEm).toLocaleString('pt-BR'):''} por ${esc(a.atualizadoPor||'')}</p>`:''}</div>
+      ${a.criadoEm?`<p class="sub">Criada por ${esc(a.criadoPor||'')} · atualizada ${a.atualizadoEm?new Date(a.atualizadoEm).toLocaleString('pt-BR'):''} por ${esc(a.atualizadoPor||'')}</p>`:''}
+      ${a.migrada?'<p class="sub" style="color:var(--warn);font-weight:700">Esta avaliação foi feita na régua antiga. As notas com correspondência foram trazidas; revise tudo e complete o que falta antes de salvar.</p>':''}</div>
       ${podeEditar()?'<div class="acoes"><button class="btn" data-acao="importar">Importar preenchimento</button><button class="btn" data-acao="comando">Copiar comando para IA</button></div>':''}</div></div>
-    <div class="card"><h2>Projeto</h2><p class="sub">Identificação e resumo da proposta.</p>
+    <div class="card"><h2>Projeto e natureza</h2><p class="sub">A natureza define o público que conta, a meta de custo e os pesos. Classifique antes de dar qualquer nota.</p>
       <div class="grid2">${campo('f-nome','Nome do projeto',a.nome)}${campo('f-proponente','Proponente',a.proponente)}</div>
-      <div class="grid3" style="margin-top:12px"><label class="campo" for="f-categoria">Categoria<select id="f-categoria"${ro}><option value="">Escolha…</option>${CATEGORIAS.map(x=>`<option${a.categoria===x?' selected':''}>${x}</option>`).join('')}</select></label>${campo('f-local','Local',a.local)}${campo('f-periodo','Período',a.periodo)}</div>
+      <label class="campo" for="f-nat" style="margin-top:12px">Natureza<span class="dica">${a.natureza?esc(N.ex)+' · meta: '+(N.meta?'R$ '+N.meta+' '+N.unid:'sem meta, eficiência neutra'):'Escolha antes de pontuar'}</span><select id="f-nat"${ro}><option value="">Escolha…</option>${Object.entries(NATUREZAS).map(([k,n])=>`<option value="${k}"${a.natureza===k?' selected':''}>${k} ${n.nome}</option>`).join('')}</select></label>
+      <div class="grid2" style="margin-top:12px">${campo('f-local','Local',a.local)}${campo('f-periodo','Período',a.periodo)}</div>
       <label class="campo" for="f-resumo" style="margin-top:12px">Resumo<textarea id="f-resumo"${ro}>${esc(a.resumo)}</textarea></label></div>
-    <div class="card"><h2>Custos e público</h2><p class="sub">Use o custo anual. A ativação é o que a BB Asset gasta além da cota (estrutura, equipe, brindes, mídia).</p>
-      <div class="grid3">${campo('f-custo','Custo anual da cota (R$)',fmtNum(a.custoAnual),'','text','inputmode="decimal"')}${campo('f-ativ','Ativação por ano (R$)',fmtNum(a.ativacaoAnual),'opcional','text','inputmode="decimal"')}${campo('f-anos','Duração do contrato (anos)',fmtNum(a.anos),'','text','inputmode="decimal"')}</div>
-      <div class="grid3" style="margin-top:12px"><label class="campo" for="f-lente">Lente de eficiência<span class="dica">Relacionamento: camarotes, jantares, áreas VIP</span><select id="f-lente"${ro}><option value="alcance"${a.lente!=='relacionamento'?' selected':''}>Alcance (público aberto)</option><option value="relacionamento"${a.lente==='relacionamento'?' selected':''}>Relacionamento (convidados)</option></select></label>
-      ${campo('f-pessoas','Público por ano (pessoas)',fmtNum(a.pessoasAno),'presencial + audiência comprovada','text','inputmode="numeric"')}${campo('f-convidados','Convidados por ano (acessos)',fmtNum(a.convidadosAno),'só na lente de relacionamento','text','inputmode="numeric"')}</div>
-      <div style="margin-top:12px">${campo('f-fonte','Fonte do dado de público',a.fontePublico,'De onde vem o número. Sem fonte, trate como estimativa.')}</div></div>
-    <div class="card"><h2>1. Filtros eliminatórios</h2><p class="sub">Um “não” manda a proposta de volta ao proponente antes de qualquer pontuação.</p>
+    <div class="card"><h2>1. Filtros eliminatórios</h2><p class="sub">Um “não” devolve a proposta ao proponente. O índice continua calculado, só como informação.</p>
       ${FILTROS.map(f=>`<div class="filtro"><div><b>${f.nome}</b><div class="muted" style="font-size:13px">${f.txt}</div></div><div class="seg" data-filtro="${f.k}">${[['sim','Sim'],['nao','Não'],['pendente','Pendente']].map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${(a.filtros[f.k]||'pendente')===v}"${ro}>${t}</button>`).join('')}</div></div>`).join('')}</div>
-    <div class="card"><h2>2. Aderência estratégica</h2><p class="sub">Notas de 1 a 5. Informação ausente vale nota 1: marque “sem dado”.</p>
-      ${CRITERIOS.map(cr=>{const n=a.notas[cr.k]||{};return `<div class="crit"><div><div class="nome">${cr.k}. ${cr.nome} <span class="muted" style="font-weight:600">· peso ${cr.peso}%</span></div><div class="ancora"><b>5:</b> ${cr.n5}. <b>1:</b> ${cr.n1}.</div><textarea data-motivo="${cr.k}" placeholder="Por que esta nota?"${ro}>${esc(n.m||'')}</textarea></div>
-        <div><div class="notas" data-nota="${cr.k}">${[1,2,3,4,5].map(v=>`<button type="button" data-v="${v}" aria-pressed="${n.n===v}"${ro}>${v}</button>`).join('')}<button type="button" class="nd" data-v="" aria-pressed="${!n.n}"${ro}>sem dado</button></div></div></div>`;}).join('')}</div>
-    <div class="card"><h2>4. Risco</h2><p class="sub">De 1 (baixo) a 5 (muito alto): execução, resultado esportivo ou de bilheteria, dependência financeira, reputação e regulação, prazo e saída do contrato. Sem nota, conta como 5.</p>
-      <div class="crit"><div><textarea data-motivo="risco" placeholder="Principais riscos"${ro}>${esc(a.risco.m||'')}</textarea></div><div><div class="notas" data-nota="risco">${[1,2,3,4,5].map(v=>`<button type="button" data-v="${v}" aria-pressed="${a.risco.n===v}"${ro}>${v}</button>`).join('')}<button type="button" class="nd" data-v="" aria-pressed="${!a.risco.n}"${ro}>sem nota</button></div></div></div></div>
+    <div class="card"><h2>2. Camada 1 · qualidade da propriedade (Q)</h2><p class="sub">É um bom patrocínio do tipo que ele é? Pesos de ${natK} ${esc(N.nome)}. Informação ausente vale 1. Deixe Q8 (preço) para o fim.</p>
+      ${blocoCriterios(QUALIDADE,PESOS_Q[natK],'q',a.q,ro)}</div>
+    <div class="card"><h2>3. Camada 2 · aderência à BB Asset (A)</h2><p class="sub">Serve para a BB Asset? Perfil de pesos ${N.perfil==='soc'?'social':'padrão'}. Pontue antes de olhar o custo.</p>
+      ${blocoCriterios(ADERENCIA,PESOS_A[N.perfil],'ad',a.ad,ro)}</div>
+    <div class="card"><h2>4. Custos e público (E)</h2><p class="sub">Custo total por ano: cota mais o que a BB Asset gastaria em ativação. O público é multiplicado pelo grau de confiança do dado.</p>
+      <div class="grid3">${campo('f-custo','Custo anual da cota (R$)',fmtNum(a.custoAnual),'','text','inputmode="decimal"')}${campo('f-ativ','Ativação por ano (R$)',fmtNum(a.ativacaoAnual),'deixe vazio se a proposta não diz','text','inputmode="decimal"')}${campo('f-anos','Duração do contrato (anos)',fmtNum(a.anos),'','text','inputmode="decimal"')}</div>
+      <div class="grid2" style="margin-top:12px">${campo('f-pub',esc(N.publico),fmtNum(a.publicoAno),'Sem seguidores, impressões ou “alcance potencial”','text','inputmode="numeric"')}
+      <label class="campo" for="f-grau">Grau de confiança do dado<span class="dica">A vale 100%, B 75%, C 50%</span><select id="f-grau"${ro}>${Object.entries(GRAUS).map(([k,g])=>`<option value="${k}"${(a.grau||'C')===k?' selected':''}>${g.nome}</option>`).join('')}</select></label></div>
+      <div style="margin-top:12px">${campo('f-fonte','Fonte do dado de público',a.fontePublico,'De onde vem o número e como foi calculado.')}</div></div>
+    <div class="card"><h2>5. Risco (R)</h2><p class="sub">De 1 (baixo) a 5 (muito alto). O risco final é a média arredondada; se alguma dimensão tiver 5, fica no mínimo 4. Sem nota, a dimensão conta como 5.</p>
+      ${RISCOS.map(r=>{const n=a.riscos[r.k]||{};return `<div class="crit"><div><div class="nome">${r.nome}</div><div class="ancora">${r.txt}</div><textarea data-motivo="riscos:${r.k}" placeholder="Por quê?"${ro}>${esc(n.m||'')}</textarea></div>
+        <div><div class="notas" data-nota="riscos:${r.k}">${[1,2,3,4,5].map(v=>`<button type="button" data-v="${v}" aria-pressed="${n.n===v}"${ro}>${v}</button>`).join('')}<button type="button" class="nd" data-v="" aria-pressed="${!n.n}"${ro}>sem nota</button></div></div></div>`;}).join('')}
+      <div class="filtro"><div><b>Cláusula de saída no contrato</b><div class="muted" style="font-size:13px">Saída antecipada por desempenho ou mudança de estratégia</div></div><div class="seg" data-campo="saida">${[['sim','Sim'],['nao','Não'],['pendente','Pendente']].map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${(a.saida||'pendente')===v}"${ro}>${t}</button>`).join('')}</div></div>
+      <label class="filtro" style="cursor:pointer"><div><b>A proposta usa “retorno de mídia” em reais como argumento</b><div class="muted" style="font-size:13px">Valor equivalente em publicidade não é medida de valor (Princípios de Barcelona)</div></div><div><input type="checkbox" id="f-ave"${a.usaAVE?' checked':''}${ro} style="width:20px;height:20px"></div></label></div>
     <div class="card"><h2>Evidências e pendências</h2>
       <label class="campo" for="f-evid">Trechos da proposta que sustentam os números<textarea id="f-evid"${ro}>${esc(a.evidencias)}</textarea></label>
       <label class="campo" for="f-pend" style="margin-top:12px">O que falta pedir ao proponente<textarea id="f-pend"${ro}>${esc(a.pendencias)}</textarea></label></div>
@@ -431,21 +593,26 @@ function telaFicha(){
 }
 function painel(){
   const p=$('#painel');if(!p)return;const a=S.atual,c=calcular(a);
-  const lenteTxt=a.lente==='relacionamento'?'por convidado':'por pessoa';
   const avisos=[];
-  if(c.falhou.length)avisos.push('Falhou nos filtros: '+c.falhou.join(', ')+'. Pela metodologia, a proposta volta ao proponente antes de ser pontuada.');
+  if(c.falhou.length)avisos.push('Falhou nos filtros: '+c.falhou.join(', ')+'. A proposta volta ao proponente; o índice abaixo é só informativo.');
   else if(c.pendentes.length)avisos.push('Filtros pendentes: '+c.pendentes.join(', ')+'.');
-  if(c.cpp===null)avisos.push('Sem custo ou público: eficiência com nota 1.');
   if(c.semNota)avisos.push(c.semNota+' critério'+(c.semNota>1?'s':'')+' sem nota, contando como 1.');
-  if(c.riscoSemNota)avisos.push('Risco sem nota: contando como 5.');
-  p.innerHTML=`<div class="res" aria-live="polite"><div class="rot">Índice de Viabilidade</div><div class="grande num">${d2(c.indice)}</div><div style="margin-bottom:12px">${pill(c.decisao,c.decisaoTxt)}</div>
-    <div class="linha"><span>Aderência</span><b>${d2(c.ader)}</b></div>
-    <div class="linha"><span>Custo ${lenteTxt}</span><b>${c.cpp!==null?brl(c.cpp):'sem dado'}</b></div>
-    <div class="linha"><span>Eficiência</span><b>${c.ef}</b></div>
+  if(c.riscoSem)avisos.push(c.riscoSem+' dimens'+(c.riscoSem>1?'ões':'ão')+' de risco sem nota, contando como 5.');
+  const meta=c.meta?brl(c.meta)+' '+c.unid:'sem meta (neutra)';
+  p.innerHTML=`<div class="res" aria-live="polite"><div class="rot">Índice de Viabilidade</div><div class="grande num">${d2(c.indice)}</div><div style="margin-bottom:6px">${pill(c.decisao,c.decisaoTxt)}</div>
+    ${c.falhou.length?`<div style="font-size:13px;color:#C9CFF5;margin-bottom:6px">Faixa do índice: ${esc(c.faixaTxt)}</div>`:''}
+    <div class="matriz">${esc(c.matrizTxt)}</div>
+    <div class="linha"><span>Qualidade da propriedade (Q)</span><b>${d2(c.Q)}</b></div>
+    <div class="linha"><span>Aderência à BB Asset (A)</span><b>${d2(c.A)}</b></div>
+    <div class="linha"><span>Custo ${esc(c.unid)} efetivo</span><b>${c.cpp!==null?brl(c.cpp):'sem dado'}</b></div>
+    <div class="linha"><span>Meta da natureza</span><b>${meta}</b></div>
+    <div class="linha"><span>Eficiência (E)</span><b>${c.ef}</b></div>
     <div class="linha"><span>Risco (desconto)</span><b>${c.risco} (−${Math.round((1-c.fator)*100)}%)</b></div>
-    <div class="linha"><span>Custo anual total</span><b>${c.custo?compact(c.custo):'—'}</b></div>
+    <div class="linha"><span>Custo anual total</span><b>${c.custo?compact(c.custo)+' · '+Math.round(c.conc*100)+'% do orçamento':'—'}</b></div>
+    <div class="linha"><span>Teste de sensibilidade</span><b>${c.sensivel?'decisão sensível':'estável'}</b></div>
+    ${c.alertas.length?`<div class="aviso"><b>Alertas (exigem justificativa escrita):</b><br>${c.alertas.map(x=>'• '+esc(x)).join('<br>')}</div>`:''}
     ${avisos.length?`<div class="aviso">${avisos.map(esc).join('<br>')}</div>`:''}</div>
-    <p class="muted" style="font-size:12.5px;margin:10px 4px 0">Índice = (0,6 × aderência + 0,4 × eficiência) × (1 − 0,1 × (risco − 1)). Faixas: 3,5 ou mais aprovar · 2,8 a 3,49 aprovar com condições · 2,0 a 2,79 renegociar · abaixo de 2,0 recusar como está.</p>`;
+    <p class="muted" style="font-size:12.5px;margin:10px 4px 0">Índice = (0,3 × Q + 0,4 × A + 0,3 × E) × (1 − 0,1 × (R − 1)). Faixas: 3,5 ou mais aprovar · 2,8 a 3,49 aprovar com condições · 2,0 a 2,79 renegociar · abaixo de 2,0 recusar como está. Matriz com corte em 3 para Q e A.</p>`;
 }
 function telaMetodo(){
   const regra=`match /avaliacoes/{id} {
@@ -454,15 +621,20 @@ function telaMetodo(){
   allow write: if request.auth != null
     && get(/databases/$(database)/documents/equipe/$(request.auth.token.email)).data.papel in ['admin','gestor','analista'];
 }`;
+  const tabQ=`<div class="tbl-wrap" style="margin:6px 0 10px"><table class="tbl" style="min-width:560px"><thead><tr><th>Critério</th>${Object.keys(NATUREZAS).map(k=>`<th>${k}</th>`).join('')}</tr></thead><tbody>${QUALIDADE.map((c,i)=>`<tr style="cursor:default"><td>${c.k} ${c.nome}</td>${Object.keys(NATUREZAS).map(k=>`<td class="num">${PESOS_Q[k][i]}%</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   $('#corpo').innerHTML=`<div class="card texto"><h2>Como funciona</h2>
-    <p>Cada proposta passa por cinco etapas, sempre na mesma ordem. As duas primeiras respondem se o projeto combina com a BB Asset; as três últimas, se ele vale o que custa.</p>
-    <h3>1. Filtros eliminatórios</h3><p>Conformidade, comunicação de investimentos, exclusividade de categoria, dados mínimos e concentração. Um “não” devolve a proposta antes de pontuar.</p>
-    <h3>2. Aderência</h3><p>${CRITERIOS.map(c=>`${c.k}. ${c.nome} (${c.peso}%)`).join(' · ')}. Notas de 1 a 5; informação ausente vale 1.</p>
-    <h3>3. Eficiência</h3><p>Custo anual (cota + ativação) dividido pelo público. Na lente de alcance: até R$ 10 por pessoa = 5; até R$ 30 = 4; até R$ 100 = 3; até R$ 300 = 2; acima, ou sem dado = 1. Na lente de relacionamento: até R$ 200 por convidado = 5; até R$ 500 = 4; até R$ 1.000 = 3; até R$ 2.000 = 2; acima, ou sem dado = 1. A referência interna é a exposição Viva Mauricio, no CCBB: R$ 6,25 por pessoa.</p>
-    <h3>4. Risco</h3><p>De 1 a 5. Cada ponto acima de 1 desconta 10% do índice.</p>
-    <h3>5. Índice e decisão</h3><p>Índice = (0,6 × aderência + 0,4 × eficiência) × (1 − 0,1 × (risco − 1)). 3,5 ou mais: aprovar. De 2,8 a 3,49: aprovar com condições. De 2,0 a 2,79: renegociar. Abaixo de 2,0: recusar como está.</p>
+    <p>A régua responde a duas perguntas, nesta ordem: o projeto é um bom patrocínio do tipo que ele é? E ele é bom para a BB Asset? Cada proposta passa pelas mesmas etapas.</p>
+    <h3>0. Natureza</h3><p>${Object.entries(NATUREZAS).map(([k,n])=>`<b>${k} ${n.nome}</b> (${n.ex}): ${n.meta?'meta de R$ '+n.meta+' '+n.unid:'sem meta por ora, eficiência neutra'}`).join('<br>')}</p>
+    <h3>1. Filtros eliminatórios</h3><p>Conformidade, comunicação de investimentos, exclusividade de categoria, dados mínimos e concentração (até 10% do orçamento de incentivados de cerca de R$ 24 milhões). Um “não” devolve a proposta.</p>
+    <h3>2. Camada 1 · qualidade da propriedade (Q)</h3><p>Nove critérios, com pesos que mudam conforme a natureza. Peso 0 significa que o critério não se aplica.</p>${tabQ}
+    <h3>3. Camada 2 · aderência à BB Asset (A)</h3><p>${ADERENCIA.map((c,i)=>`${c.k} ${c.nome} (${PESOS_A.pad[i]}% no perfil padrão; ${PESOS_A.soc[i]}% no social)`).join(' · ')}.</p>
+    <h3>4. Eficiência (E)</h3><p>Custo anual total (cota + ativação) dividido pelo público efetivo, que é o público declarado vezes o grau de confiança (A 100%, B 75%, C 50%). Nota 5 até a meta, 4 até o dobro, 3 até o quádruplo, 2 até oito vezes e 1 acima disso ou sem dado. Projetos sociais recebem 3, neutra.</p>
+    <h3>5. Risco (R)</h3><p>Cinco dimensões: execução, resultado, financeiro, reputação e regulação, contratual. O risco final é a média arredondada; com qualquer dimensão em 5, fica no mínimo 4. Cada ponto acima de 1 desconta 10% do índice.</p>
+    <h3>6. Índice, decisão e matriz</h3><p>Índice = (0,3 × Q + 0,4 × A + 0,3 × E) × (1 − 0,1 × (R − 1)). 3,5 ou mais: aprovar. De 2,8 a 3,49: aprovar com condições. De 2,0 a 2,79: renegociar. Abaixo de 2,0: recusar como está. A matriz Q × A, com corte em 3, diz o que fazer: seguir, indicar a outra empresa do conglomerado, renegociar o formato ou recusar.</p>
+    <h3>Regras de justiça</h3><p>Classificar a natureza antes de pontuar; duas pessoas pontuam sem combinar e discutem diferenças maiores que um ponto; o preço (Q8 e eficiência) é pontuado por último; toda nota tem justificativa; a página refaz o cálculo com um ponto a mais e a menos no critério de maior peso de cada camada e marca a decisão como sensível se a faixa mudar; metas e pesos são revistos uma vez por ano, para todos.</p>
+    <h3>Alertas</h3><p>Critério de peso 15% ou mais com nota 1; público com grau C ou sem dado; dimensão de risco com nota 5; custo acima de 10% do orçamento; contrato de mais de dois anos sem cláusula de saída; proposta sem custo de ativação; “retorno de mídia” em reais usado como argumento. Alertas não mudam a nota, mas exigem justificativa escrita.</p>
     <h3>Preenchimento automático</h3><p>Use “Copiar comando para IA”, cole o comando em qualquer IA junto com o PDF da proposta e traga a resposta para “Importar preenchimento”. Também dá para pedir ao Claude, na conversa, que gere o preenchimento. Tudo que vem de IA aparece marcado como pré-preenchido e precisa ser revisado antes da decisão.</p>
-    <h3>Pesos e faixas</h3><p>Versão 1 da metodologia (dezembro de 2026). Pesos e faixas são uma proposta a validar com a gerência.</p></div>
+    <h3>Versão</h3><p>Régua versão 2 (dezembro de 2026). Metas, pesos e o limite de concentração são uma proposta a validar com a gerência. Avaliações feitas na régua antiga aparecem marcadas no ranking; ao abrir, as notas com correspondência são trazidas para a versão 2.</p></div>
     <div class="card texto"><h2>Para o administrador do Firebase</h2><p>As avaliações ficam na coleção <b>avaliacoes</b>. Se a página avisar que o Firebase recusou a leitura ou a gravação, acrescente esta regra às regras do Firestore (dentro de <code>match /databases/{database}/documents</code>):</p>
     <textarea readonly style="min-height:150px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px">${esc(regra)}</textarea>
     <div class="acoes" style="margin-top:8px"><button class="btn" data-acao="copiar-regra">Copiar regra</button></div></div>`;
@@ -473,11 +645,12 @@ function telaMetodo(){
 function lerCampos(){
   const a=S.atual;if(!a||!$('#f-nome'))return;
   const v=id=>($('#'+id)||{}).value;
-  a.nome=v('f-nome').trim();a.proponente=v('f-proponente').trim();a.categoria=v('f-categoria');a.local=v('f-local').trim();a.periodo=v('f-periodo').trim();a.resumo=v('f-resumo');
+  a.nome=v('f-nome').trim();a.proponente=v('f-proponente').trim();a.local=v('f-local').trim();a.periodo=v('f-periodo').trim();a.resumo=v('f-resumo');
   a.custoAnual=numero(v('f-custo'));a.ativacaoAnual=numero(v('f-ativ'));a.anos=numero(v('f-anos'));
-  a.lente=v('f-lente');a.pessoasAno=numero(v('f-pessoas'));a.convidadosAno=numero(v('f-convidados'));a.fontePublico=v('f-fonte').trim();
+  a.publicoAno=numero(v('f-pub'));a.grau=v('f-grau')||'C';a.fontePublico=v('f-fonte').trim();
+  a.usaAVE=!!($('#f-ave')&&$('#f-ave').checked);
   a.evidencias=v('f-evid');a.pendencias=v('f-pend');
-  $$('[data-motivo]').forEach(t=>{const k=t.dataset.motivo;if(k==='risco')a.risco.m=t.value;else a.notas[k].m=t.value;});
+  $$('[data-motivo]').forEach(t=>{const[g,k]=t.dataset.motivo.split(':');if(a[g]&&a[g][k])a[g][k].m=t.value;});
 }
 
 /* ---------- Janelas ---------- */
@@ -502,23 +675,31 @@ function janelaComando(){
     <div class="acoes" style="margin-top:10px"><button class="btn pri" data-acao="copiar-cmd">Copiar comando</button><button class="btn" data-acao="fechar">Fechar</button></div>`);
 }
 function csv(){
-  const cab=['Projeto','Proponente','Categoria','Custo anual','Ativação anual','Lente','Público/ano','Convidados/ano','Custo por pessoa','Aderência','Eficiência','Risco','Índice','Decisão','Filtros que falharam','Filtros pendentes',...CRITERIOS.map(c=>c.k+'. '+c.nome),'Atualizado em','Por'];
+  const cab=['Projeto','Proponente','Natureza','Régua','Custo anual','Ativação anual','Público/ano','Grau','Custo efetivo','Q','A','E','R','Índice','Faixa','Decisão','Matriz','Sensível','Alertas','Filtros que falharam',...QUALIDADE.map(c=>c.k),...ADERENCIA.map(c=>c.k),...RISCOS.map(r=>'Risco '+r.nome),'Atualizado em','Por'];
   const q=v=>{v=v===null||v===undefined?'':String(v);return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
   const nb=v=>v===null||v===undefined?'':String(Math.round(v*100)/100).replace('.',',');
-  const lin=S.lista.map(a=>{const c=calcular(a);return[a.nome,a.proponente,a.categoria,nb(a.custoAnual),nb(a.ativacaoAnual),a.lente,nb(a.pessoasAno),nb(a.convidadosAno),nb(c.cpp),nb(c.ader),c.ef,c.risco,nb(c.indice),c.decisaoTxt,c.falhou.join(', '),c.pendentes.join(', '),...CRITERIOS.map(cr=>(a.notas&&a.notas[cr.k]&&a.notas[cr.k].n)||''),a.atualizadoEm||'',a.atualizadoPor||''].map(q).join(';');});
+  const lin=S.lista.map(a=>{const c=calcular(a);return[a.nome,a.proponente,c.nat,'v'+c.v,nb(a.custoAnual),nb(a.ativacaoAnual),nb(a.publicoAno??a.pessoasAno??a.convidadosAno),a.grau||'',nb(c.cpp),nb(c.Q),nb(c.A),c.ef,c.risco,nb(c.indice),c.faixaTxt,c.decisaoTxt,c.matrizTxt,c.sensivel?'sim':'não',c.alertas.join(' | '),c.falhou.join(', '),
+    ...QUALIDADE.map(cr=>(a.q&&a.q[cr.k]&&a.q[cr.k].n)||''),...ADERENCIA.map(cr=>(a.ad&&a.ad[cr.k]&&a.ad[cr.k].n)||''),...RISCOS.map(r=>(a.riscos&&a.riscos[r.k]&&a.riscos[r.k].n)||''),a.atualizadoEm||'',a.atualizadoPor||''].map(q).join(';');});
   baixar('avaliacoes-patrocinio.csv','\ufeff'+[cab.map(q).join(';'),...lin].join('\n'),'text/csv;charset=utf-8');
 }
 
 /* ---------- Eventos ---------- */
+function abrir(a){
+  let b=JSON.parse(JSON.stringify(a));
+  if(b.metodo==='v1'||(!b.natureza&&b.notas))b=migrar(b);
+  S.atual=completar(b);S.sujo=!!b.migrada;S.aba='ficha';render();window.scrollTo(0,0);
+}
 document.addEventListener('click',e=>{
   const ab=e.target.closest('[data-aba]');
   if(ab){e.preventDefault();if(S.aba==='ficha')lerCampos();S.aba=ab.dataset.aba;if(S.aba==='ficha'&&!S.atual)S.atual=nova();render();return;}
   const ln=e.target.closest('tr[data-abrir]');
-  if(ln){const a=S.lista.find(x=>x.id===ln.dataset.abrir);if(a){S.atual=JSON.parse(JSON.stringify(a));if(!S.atual.notas)S.atual.notas={};CRITERIOS.forEach(c=>{if(!S.atual.notas[c.k])S.atual.notas[c.k]={n:null,m:''};});if(!S.atual.risco)S.atual.risco={n:null,m:''};if(!S.atual.filtros)S.atual.filtros={};S.sujo=false;S.aba='ficha';render();window.scrollTo(0,0);}return;}
+  if(ln){const a=S.lista.find(x=>x.id===ln.dataset.abrir);if(a)abrir(a);return;}
   const nb=e.target.closest('[data-nota] button');
-  if(nb&&!nb.disabled){const k=nb.parentElement.dataset.nota;const v=nb.dataset.v?Number(nb.dataset.v):null;if(k==='risco')S.atual.risco.n=v;else S.atual.notas[k].n=v;$$('button',nb.parentElement).forEach(b=>b.setAttribute('aria-pressed',String(b===nb)));S.sujo=true;painel();return;}
+  if(nb&&!nb.disabled){const[g,k]=nb.parentElement.dataset.nota.split(':');const v=nb.dataset.v?Number(nb.dataset.v):null;S.atual[g][k].n=v;$$('button',nb.parentElement).forEach(b=>b.setAttribute('aria-pressed',String(b===nb)));S.sujo=true;painel();return;}
   const fb=e.target.closest('[data-filtro] button');
   if(fb&&!fb.disabled){S.atual.filtros[fb.parentElement.dataset.filtro]=fb.dataset.v;$$('button',fb.parentElement).forEach(b=>b.setAttribute('aria-pressed',String(b===fb)));S.sujo=true;painel();return;}
+  const cb=e.target.closest('[data-campo] button');
+  if(cb&&!cb.disabled){S.atual[cb.parentElement.dataset.campo]=cb.dataset.v;$$('button',cb.parentElement).forEach(b=>b.setAttribute('aria-pressed',String(b===cb)));S.sujo=true;painel();return;}
   if(e.target.dataset&&e.target.dataset.fechar){fecharModal();return;}
   const ac=e.target.closest('[data-acao]');if(!ac)return;
   const acao=ac.dataset.acao;
@@ -539,6 +720,7 @@ document.addEventListener('input',e=>{if(e.target.closest('.ficha')){lerCampos()
 document.addEventListener('change',e=>{
   if(e.target.id==='ordem'){S.ordem=e.target.value;render();}
   else if(e.target.id==='imp-arq'){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('#imp-txt').value=String(r.result||'');};r.readAsText(f);}
+  else if(e.target.id==='f-nat'){lerCampos();S.atual.natureza=e.target.value;S.sujo=true;const y=window.scrollY;render();window.scrollTo(0,y);}
   else if(e.target.closest('.ficha')){lerCampos();S.sujo=true;painel();}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')fecharModal();});
@@ -560,7 +742,7 @@ else{
     render();
   });
 }
-window.__aval={calcular,importar,extrairJSON,comandoIA,S};
+window.__aval={calcular,importar,extrairJSON,comandoIA,migrar,S};
 })();
 </script>
 </body>

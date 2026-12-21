@@ -46,11 +46,12 @@ No código (`index.html`): `normRadar`, `rdThumb`, `radarCard`, `modalRadar`, `r
 
 ## Avaliação de patrocínios (avaliacao.html)
 
-Página separada, criada em 21/12/2026, que aplica a metodologia de viabilidade de patrocínios (filtros eliminatórios, aderência com 8 critérios e pesos, eficiência por custo por pessoa em duas lentes, risco e Índice de Viabilidade de 0 a 5). Usa o mesmo login e o mesmo Firebase do sistema principal; quem não está logado é mandado para `index.html`. Perfis admin, gestor e analista editam; leitura só vê; brindes não entra.
+Página separada, criada em 21/12/2026 e atualizada no mesmo dia para a régua versão 2. A régua classifica o projeto por natureza (F1 cultura, F2 grande evento, F3 mídia, F4 relacionamento, F5 social), aplica filtros eliminatórios e duas camadas de notas: qualidade da propriedade (Q1–Q9, pesos por natureza) e aderência à BB Asset (A1–A8, perfil padrão ou social). Depois vêm a eficiência (custo por pessoa efetiva contra a meta da natureza, com grau de confiança do dado A/B/C), o risco (cinco dimensões), o Índice de Viabilidade e a matriz Q × A. A página também faz teste de sensibilidade e emite alertas. Usa o mesmo login e o mesmo Firebase do sistema principal; quem não está logado é mandado para `index.html`. Perfis admin, gestor e analista editam; leitura só vê; brindes não entra.
 
 - Dados: coleção `avaliacoes` no Firestore. Precisa de regra própria (a página mostra o texto da regra na aba "Como funciona"). Enquanto a regra não existir, a página avisa que o Firebase recusou a leitura.
-- Preenchimento automático: o botão "Copiar comando para IA" gera um comando que qualquer IA usa junto com o PDF da proposta para devolver um JSON; "Importar preenchimento" aceita esse JSON (ou o que o Claude gerar na conversa). O que vem de IA fica marcado como pré-preenchido.
-- Os parâmetros (pesos, faixas, limites das decisões) estão no início do script, em `CRITERIOS`, `FAIXAS_ALCANCE`, `FAIXAS_RELAC` e `DECISOES`.
+- Preenchimento automático: o botão "Copiar comando para IA" gera um comando que qualquer IA usa junto com o PDF da proposta para devolver um JSON (campos `projeto`, `custos`, `publico`, `filtros`, `qualidade`, `aderencia`, `risco`, `contrato`, `evidencias`, `pendencias`); "Importar preenchimento" aceita esse JSON (ou o que o Claude gerar na conversa) e ainda entende o formato antigo. O que vem de IA fica marcado como pré-preenchido.
+- Os parâmetros estão no início do script: `ORCAMENTO` (R$ 24 mi), `LIMITE_CONC`, `NATUREZAS` (metas), `QUALIDADE`, `PESOS_Q`, `ADERENCIA`, `PESOS_A`, `RISCOS`, `GRAUS`, `FILTROS` e `DECISOES`.
+- Avaliações salvas na régua antiga (`metodo: 'v1'`) aparecem marcadas no ranking; ao abrir, as notas com correspondência são convertidas e a avaliação é salva como `v2`.
 - A página não altera `index.html` nem as coleções do sistema principal.
 
 ## Pendências conhecidas (16/12/2026)
