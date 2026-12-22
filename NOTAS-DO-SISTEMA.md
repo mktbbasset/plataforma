@@ -50,8 +50,9 @@ Página separada, criada em 21/12/2026 e atualizada no mesmo dia para a régua v
 
 - Dados: coleção `avaliacoes` no Firestore. Precisa de regra própria (a página mostra o texto da regra na aba "Como funciona"). Enquanto a regra não existir, a página avisa que o Firebase recusou a leitura.
 - Preenchimento automático: o botão "Copiar comando para IA" gera um comando que qualquer IA usa junto com o PDF da proposta para devolver um JSON (campos `projeto`, `custos`, `publico`, `filtros`, `qualidade`, `aderencia`, `risco`, `contrato`, `evidencias`, `pendencias`); "Importar preenchimento" aceita esse JSON (ou o que o Claude gerar na conversa) e ainda entende o formato antigo. O que vem de IA fica marcado como pré-preenchido.
-- Os parâmetros estão no início do script: `ORCAMENTO` (R$ 24 mi), `LIMITE_CONC`, `NATUREZAS` (metas), `QUALIDADE`, `PESOS_Q`, `ADERENCIA`, `PESOS_A`, `RISCOS`, `GRAUS`, `FILTROS` e `DECISOES`.
+- Os parâmetros estão no início do script: `ORC_INC` (verba incentivada, R$ 23 mi), `ORC_DIR` (patrocínio direto, R$ 11,35 mi), `LIMITE_CONC` (30%, desde 22/12/2026; antes 10%), `NATUREZAS` (metas), `QUALIDADE`, `PESOS_Q`, `ADERENCIA`, `PESOS_A`, `RISCOS`, `GRAUS`, `FILTROS` e `DECISOES`.
 - Avaliações salvas na régua antiga (`metodo: 'v1'`) aparecem marcadas no ranking; ao abrir, as notas com correspondência são convertidas e a avaliação é salva como `v2`.
+- Concentração (22/12/2026): o custo é separado em parte incentivada e parte direta (campo "Parte em patrocínio direto", `custoDireto`; a ativação conta como direta). Cada parte é comparada com 30% da sua verba: até R$ 6,9 mi no incentivado e R$ 3,4 mi no direto. Acima disso aparece um alerta, e o filtro de concentração pede decisão expressa da diretoria. O campo novo não exige mudança na regra do Firestore.
 - A página não altera `index.html` nem as coleções do sistema principal.
 
 ## Pendências conhecidas (16/12/2026)

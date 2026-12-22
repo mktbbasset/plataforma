@@ -192,8 +192,10 @@ function copiarVelho(txt){const t=document.createElement('textarea');t.value=txt
 function baixar(nome,txt,tipo){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:tipo}));a.download=nome;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},800);}
 
 /* ---------- Parâmetros da régua (versão 2, dez/2026) ---------- */
-const ORCAMENTO=24e6;          /* orçamento anual de patrocínios incentivados (R$) */
-const LIMITE_CONC=0.10;        /* limite de concentração por projeto */
+const ORC_INC=23e6;            /* verba anual de patrocínios incentivados (R$; referência 2026, repetida em 2027) */
+const ORC_DIR=11.35e6;         /* verba anual de patrocínio direto (R$; referência 2026, repetida em 2027) */
+const ORCAMENTO=ORC_INC+ORC_DIR; /* verba total de patrocínio por ano */
+const LIMITE_CONC=0.30;        /* limite de concentração: fatia máxima de cada verba num único projeto */
 const NATUREZAS={
   F1:{nome:'Alcance cultural',ex:'exposições, itinerâncias, mostras, festivais longos',publico:'Pessoas presentes por ano',unid:'por pessoa',meta:10,perfil:'pad'},
   F2:{nome:'Grande evento presencial',ex:'feiras de arte, torneios, festivais de poucos dias',publico:'Pessoas presentes por ano',unid:'por pessoa',meta:40,perfil:'pad'},
@@ -237,7 +239,7 @@ const FILTROS=[
   {k:'comunicacao',nome:'Comunicação de investimentos',txt:'Se fala de produtos ou investimento, segue as regras da ANBIMA e da CVM (se não fala, marque “sim”)'},
   {k:'exclusividade',nome:'Exclusividade de categoria',txt:'Nenhuma gestora, banco ou corretora concorrente com destaque, ou exclusividade garantida'},
   {k:'dados',nome:'Dados mínimos',txt:'Orçamento detalhado, contrapartidas descritas, público estimado com fonte e cronograma'},
-  {k:'concentracao',nome:'Concentração',txt:'Custo anual até 10% do orçamento de incentivados (R$ 2,4 mi sobre R$ 24 mi), salvo decisão da diretoria'}
+  {k:'concentracao',nome:'Concentração',txt:'Custo anual até 30% da verba de onde sai o dinheiro: R$ 6,9 mi no incentivado (sobre R$ 23 mi) e R$ 3,4 mi no direto (sobre R$ 11,35 mi), salvo decisão da diretoria'}
 ];
 const DECISOES=[[3.5,'aprovar','Aprovar'],[2.8,'condicoes','Aprovar com condições'],[2.0,'renegociar','Renegociar'],[-1,'recusar','Recusar como está']];
 const MATRIZ={seguir:'Seguir: a faixa do índice decide',outra:'Indicar a outra empresa do conglomerado',formato:'Renegociar o formato',recusar:'Recusar'};
@@ -266,6 +268,8 @@ function calcular(a){
   ADERENCIA.forEach((c,i)=>{const n=nota((a.ad||{})[c.k]);na[c.k]=n;if(pa[i]&&n===null)semNota++;});
   const Q=media(QUALIDADE,pq,nq),A=media(ADERENCIA,pa,na);
   const custo=(a.custoAnual||0)+(a.ativacaoAnual||0);
+  const cDir=Math.min(a.custoAnual||0,Math.max(0,a.custoDireto||0))+(a.ativacaoAnual||0);  /* ativação sai do patrocínio direto */
+  const cInc=Math.max(0,custo-cDir);
   const e=eficiencia(natK,custo,a.publicoAno||0,a.grau);
   const rn=RISCOS.map(r=>nota((a.riscos||{})[r.k]));
   const riscoSem=rn.filter(x=>x===null).length;
@@ -294,7 +298,8 @@ function calcular(a){
   if(criticos.length)alertas.push('Critério de peso alto com nota 1 ou sem nota: '+criticos.join(', '));
   if(!(a.publicoAno>0))alertas.push('Público sem dado');else if((a.grau||'C')==='C')alertas.push('Público com grau C (estimativa sem fonte)');
   if(rn.some(x=>x===5))alertas.push('Dimensão de risco com nota 5');
-  if(custo>ORCAMENTO*LIMITE_CONC)alertas.push('Custo anual acima de 10% do orçamento de incentivados ('+Math.round(custo/ORCAMENTO*100)+'%)');
+  if(cInc>ORC_INC*LIMITE_CONC)alertas.push('Parte incentivada acima de 30% da verba incentivada ('+Math.round(cInc/ORC_INC*100)+'%)');
+  if(cDir>ORC_DIR*LIMITE_CONC)alertas.push('Parte direta acima de 30% da verba de patrocínio direto ('+Math.round(cDir/ORC_DIR*100)+'%)');
   if((a.anos||0)>2&&a.saida!=='sim')alertas.push('Contrato de mais de dois anos sem cláusula de saída confirmada');
   if(a.ativacaoAnual===null||a.ativacaoAnual===undefined)alertas.push('Proposta sem custo de ativação');
   if(a.usaAVE)alertas.push('“Retorno de mídia” em reais usado como argumento de valor');
@@ -302,7 +307,7 @@ function calcular(a){
   const r2=v=>Math.round(v*100)/100;
   return{v:2,nat:natK,natEscolhida:!!nat,Q:r2(Q),A:r2(A),ef:e.ef,cpp:e.cpp,efetivo:e.efetivo,fatorGrau:e.fator,meta:N.meta,unid:N.unid,
     risco:R,riscoSem,fator,custo,indice:r2(iv),faixa:fx[1],faixaTxt:fx[2],decisao,decisaoTxt,matriz,matrizTxt:MATRIZ[matriz],
-    falhou,pendentes,semNota,sensivel,alertas,conc:custo/ORCAMENTO};
+    falhou,pendentes,semNota,sensivel,alertas,conc:custo/ORCAMENTO,cInc,cDir,concInc:cInc/ORC_INC,concDir:cDir/ORC_DIR};
 }
 /* Avaliações feitas na régua antiga (v1): só para leitura no ranking */
 const V1_CRIT=[['A',20],['B',10],['C',15],['D',10],['E',15],['F',10],['G',10],['H',10]];
@@ -383,7 +388,7 @@ function nova(){
   const q={},ad={},riscos={},filtros={};
   QUALIDADE.forEach(c=>q[c.k]={n:null,m:''});ADERENCIA.forEach(c=>ad[c.k]={n:null,m:''});RISCOS.forEach(r=>riscos[r.k]={n:null,m:''});FILTROS.forEach(f=>filtros[f.k]='pendente');
   return{id:novoId(),metodo:'v2',nome:'',proponente:'',natureza:'',local:'',periodo:'',resumo:'',
-    custoAnual:null,ativacaoAnual:null,anos:null,publicoAno:null,grau:'C',fontePublico:'',saida:'pendente',usaAVE:false,
+    custoAnual:null,custoDireto:null,ativacaoAnual:null,anos:null,publicoAno:null,grau:'C',fontePublico:'',saida:'pendente',usaAVE:false,
     filtros,q,ad,riscos,pendencias:'',evidencias:'',origem:'manual'};
 }
 function completar(a){
@@ -412,7 +417,7 @@ function importar(o,base){
   const nat=String(p.natureza||'').toUpperCase().match(/F[1-5]/);if(nat)a.natureza=nat[0];
   let anual=numero(c.custo_anual);const total=numero(c.valor_total),anos=numero(c.anos);
   if(anual===null&&total!==null&&anos)anual=total/anos;
-  set('custoAnual',anual);if(c.ativacao_anual!==undefined)a.ativacaoAnual=numero(c.ativacao_anual);set('anos',anos);
+  set('custoAnual',anual);if(c.custo_direto!==undefined)a.custoDireto=numero(c.custo_direto);if(c.ativacao_anual!==undefined)a.ativacaoAnual=numero(c.ativacao_anual);set('anos',anos);
   let pub=numero(pu.por_ano);
   if(pub===null)pub=numero(pu.convidados_ano)??numero(pu.pessoas_ano);   /* formato antigo */
   set('publicoAno',pub);
@@ -451,11 +456,11 @@ function comandoIA(){
   const fil=FILTROS.map(f=>`- ${f.k}: ${f.txt}.`).join('\n');
   return `Você vai analisar a proposta de patrocínio anexa para a BB Asset, gestora de recursos do conglomerado Banco do Brasil, e devolver os dados no formato JSON abaixo, para preencher automaticamente uma ficha de avaliação.
 
-Contexto da BB Asset para 2027: prioridade para público de alta e altíssima renda, investidores e assessores; foco no Rio de Janeiro; interesse em dar identidade própria à marca BB Asset (e não só à marca Banco do Brasil). O orçamento anual de patrocínios incentivados é de cerca de R$ 24 milhões.
+Contexto da BB Asset para 2027: prioridade para público de alta e altíssima renda, investidores e assessores; foco no Rio de Janeiro; interesse em dar identidade própria à marca BB Asset (e não só à marca Banco do Brasil). A verba anual é de cerca de R$ 23 milhões para patrocínios incentivados e R$ 11,35 milhões para patrocínio direto. Salário de atleta profissional e outras despesas fora da lei de incentivo só podem ser pagos com patrocínio direto.
 
 Regras obrigatórias:
 1. Use apenas o que está no documento. Não invente valores, públicos, datas ou nomes. Quando a informação não estiver no documento, use null.
-2. Valores em reais, como número (ex.: 1500000). Se o documento só der o valor total de um contrato plurianual, preencha valor_total e anos e deixe custo_anual null. ativacao_anual é o que a BB Asset gastaria além da cota; se o documento não disser, use null.
+2. Valores em reais, como número (ex.: 1500000). Se o documento só der o valor total de um contrato plurianual, preencha valor_total e anos e deixe custo_anual null. custo_direto é a parte do custo anual que não pode ser incentivada (por exemplo, salários de atletas) e teria de sair do patrocínio direto; se o documento não separar, use null. ativacao_anual é o que a BB Asset gastaria além da cota; se o documento não disser, use null.
 3. Classifique o projeto em uma natureza (F1 a F5). Quando tiver duas, escolha a que concentra a maior parte do custo.
 4. publico.por_ano é o público anual que conta para a natureza escolhida. Não use seguidores, impressões nem "alcance potencial".
 5. publico.grau: "A" se o número vem de terceiro ou é auditado (bilheteria, catraca, instituto de audiência); "B" se é declarado com memória de cálculo ou histórico de edições anteriores; "C" se é estimativa sem fonte.
@@ -485,7 +490,7 @@ ${fil}
 Formato da resposta:
 {
   "projeto": {"nome": "", "proponente": "", "natureza": "F1 | F2 | F3 | F4 | F5", "local": "", "periodo": "", "resumo": ""},
-  "custos": {"valor_total": null, "anos": null, "custo_anual": null, "ativacao_anual": null},
+  "custos": {"valor_total": null, "anos": null, "custo_anual": null, "custo_direto": null, "ativacao_anual": null},
   "publico": {"por_ano": null, "grau": "A | B | C", "fonte": ""},
   "filtros": {"conformidade": "pendente", "comunicacao": "pendente", "exclusividade": "pendente", "dados": "pendente", "concentracao": "pendente"},
   "qualidade": {
@@ -544,7 +549,7 @@ function telaRanking(){
       <td style="font-size:12.5px">${esc(r.c.matrizTxt)}</td>
       <td style="font-size:12.5px">${r.c.falhou.length?`<span style="color:var(--bad);font-weight:700">Filtro: ${esc(r.c.falhou.join(', '))}</span><br>`:''}${r.c.alertas.length?`<span style="color:var(--warn);font-weight:700">${r.c.alertas.length} alerta${r.c.alertas.length>1?'s':''}</span>`:'<span style="color:var(--ok);font-weight:700">Sem alertas</span>'}</td></tr>`).join('')}
     </tbody></table></div>
-    <p class="muted" style="font-size:12.5px;margin-top:10px">${rows.length} avaliaç${rows.length>1?'ões':'ão'} · custo anual somado ${compact(total)} (${Math.round(total/ORCAMENTO*100)}% do orçamento de incentivados de ${compact(ORCAMENTO)}).</p>`
+    <p class="muted" style="font-size:12.5px;margin-top:10px">${rows.length} avaliaç${rows.length>1?'ões':'ão'} · custo anual somado ${compact(total)} (${Math.round(total/ORCAMENTO*100)}% da verba anual de patrocínio, de ${compact(ORCAMENTO)}, somando incentivado e direto).</p>`
     :`<div class="card vazio">Nenhuma avaliação ainda.${podeEditar()?' Use “Nova avaliação” ou “Importar preenchimento”.':''}</div>`}`;
 }
 function campo(id,rot,val,dica,tipo='text',extra=''){return `<label class="campo" for="${id}">${rot}${dica?`<span class="dica">${dica}</span>`:''}<input type="${tipo}" id="${id}" value="${esc(val??'')}" ${extra}${podeEditar()?'':' disabled'}></label>`;}
@@ -575,7 +580,7 @@ function telaFicha(){
     <div class="card"><h2>3. Camada 2 · aderência à BB Asset (A)</h2><p class="sub">Serve para a BB Asset? Perfil de pesos ${N.perfil==='soc'?'social':'padrão'}. Pontue antes de olhar o custo.</p>
       ${blocoCriterios(ADERENCIA,PESOS_A[N.perfil],'ad',a.ad,ro)}</div>
     <div class="card"><h2>4. Custos e público (E)</h2><p class="sub">Custo total por ano: cota mais o que a BB Asset gastaria em ativação. O público é multiplicado pelo grau de confiança do dado.</p>
-      <div class="grid3">${campo('f-custo','Custo anual da cota (R$)',fmtNum(a.custoAnual),'','text','inputmode="decimal"')}${campo('f-ativ','Ativação por ano (R$)',fmtNum(a.ativacaoAnual),'deixe vazio se a proposta não diz','text','inputmode="decimal"')}${campo('f-anos','Duração do contrato (anos)',fmtNum(a.anos),'','text','inputmode="decimal"')}</div>
+      <div class="grid2">${campo('f-custo','Custo anual da cota (R$)',fmtNum(a.custoAnual),'','text','inputmode="decimal"')}${campo('f-dir','Parte em patrocínio direto (R$)',fmtNum(a.custoDireto),'o que não entra na lei de incentivo, como salários; vazio = tudo incentivado','text','inputmode="decimal"')}${campo('f-ativ','Ativação por ano (R$)',fmtNum(a.ativacaoAnual),'deixe vazio se a proposta não diz','text','inputmode="decimal"')}${campo('f-anos','Duração do contrato (anos)',fmtNum(a.anos),'','text','inputmode="decimal"')}</div>
       <div class="grid2" style="margin-top:12px">${campo('f-pub',esc(N.publico),fmtNum(a.publicoAno),'Sem seguidores, impressões ou “alcance potencial”','text','inputmode="numeric"')}
       <label class="campo" for="f-grau">Grau de confiança do dado<span class="dica">A vale 100%, B 75%, C 50%</span><select id="f-grau"${ro}>${Object.entries(GRAUS).map(([k,g])=>`<option value="${k}"${(a.grau||'C')===k?' selected':''}>${g.nome}</option>`).join('')}</select></label></div>
       <div style="margin-top:12px">${campo('f-fonte','Fonte do dado de público',a.fontePublico,'De onde vem o número e como foi calculado.')}</div></div>
@@ -608,7 +613,8 @@ function painel(){
     <div class="linha"><span>Meta da natureza</span><b>${meta}</b></div>
     <div class="linha"><span>Eficiência (E)</span><b>${c.ef}</b></div>
     <div class="linha"><span>Risco (desconto)</span><b>${c.risco} (−${Math.round((1-c.fator)*100)}%)</b></div>
-    <div class="linha"><span>Custo anual total</span><b>${c.custo?compact(c.custo)+' · '+Math.round(c.conc*100)+'% do orçamento':'—'}</b></div>
+    <div class="linha"><span>Custo anual total</span><b>${c.custo?compact(c.custo):'—'}</b></div>
+    <div class="linha"><span>Fatia da verba</span><b>${c.custo?Math.round(c.concInc*100)+'% do incentivado · '+Math.round(c.concDir*100)+'% do direto':'—'}</b></div>
     <div class="linha"><span>Teste de sensibilidade</span><b>${c.sensivel?'decisão sensível':'estável'}</b></div>
     ${c.alertas.length?`<div class="aviso"><b>Alertas (exigem justificativa escrita):</b><br>${c.alertas.map(x=>'• '+esc(x)).join('<br>')}</div>`:''}
     ${avisos.length?`<div class="aviso">${avisos.map(esc).join('<br>')}</div>`:''}</div>
@@ -625,14 +631,14 @@ function telaMetodo(){
   $('#corpo').innerHTML=`<div class="card texto"><h2>Como funciona</h2>
     <p>A régua responde a duas perguntas, nesta ordem: o projeto é um bom patrocínio do tipo que ele é? E ele é bom para a BB Asset? Cada proposta passa pelas mesmas etapas.</p>
     <h3>0. Natureza</h3><p>${Object.entries(NATUREZAS).map(([k,n])=>`<b>${k} ${n.nome}</b> (${n.ex}): ${n.meta?'meta de R$ '+n.meta+' '+n.unid:'sem meta por ora, eficiência neutra'}`).join('<br>')}</p>
-    <h3>1. Filtros eliminatórios</h3><p>Conformidade, comunicação de investimentos, exclusividade de categoria, dados mínimos e concentração (até 10% do orçamento de incentivados de cerca de R$ 24 milhões). Um “não” devolve a proposta.</p>
+    <h3>1. Filtros eliminatórios</h3><p>Conformidade, comunicação de investimentos, exclusividade de categoria, dados mínimos e concentração (até 30% da verba de onde sai o dinheiro: cerca de R$ 6,9 milhões dos R$ 23 milhões incentivados e R$ 3,4 milhões dos R$ 11,35 milhões de patrocínio direto). Um “não” devolve a proposta.</p>
     <h3>2. Camada 1 · qualidade da propriedade (Q)</h3><p>Nove critérios, com pesos que mudam conforme a natureza. Peso 0 significa que o critério não se aplica.</p>${tabQ}
     <h3>3. Camada 2 · aderência à BB Asset (A)</h3><p>${ADERENCIA.map((c,i)=>`${c.k} ${c.nome} (${PESOS_A.pad[i]}% no perfil padrão; ${PESOS_A.soc[i]}% no social)`).join(' · ')}.</p>
     <h3>4. Eficiência (E)</h3><p>Custo anual total (cota + ativação) dividido pelo público efetivo, que é o público declarado vezes o grau de confiança (A 100%, B 75%, C 50%). Nota 5 até a meta, 4 até o dobro, 3 até o quádruplo, 2 até oito vezes e 1 acima disso ou sem dado. Projetos sociais recebem 3, neutra.</p>
     <h3>5. Risco (R)</h3><p>Cinco dimensões: execução, resultado, financeiro, reputação e regulação, contratual. O risco final é a média arredondada; com qualquer dimensão em 5, fica no mínimo 4. Cada ponto acima de 1 desconta 10% do índice.</p>
     <h3>6. Índice, decisão e matriz</h3><p>Índice = (0,3 × Q + 0,4 × A + 0,3 × E) × (1 − 0,1 × (R − 1)). 3,5 ou mais: aprovar. De 2,8 a 3,49: aprovar com condições. De 2,0 a 2,79: renegociar. Abaixo de 2,0: recusar como está. A matriz Q × A, com corte em 3, diz o que fazer: seguir, indicar a outra empresa do conglomerado, renegociar o formato ou recusar.</p>
     <h3>Regras de justiça</h3><p>Classificar a natureza antes de pontuar; duas pessoas pontuam sem combinar e discutem diferenças maiores que um ponto; o preço (Q8 e eficiência) é pontuado por último; toda nota tem justificativa; a página refaz o cálculo com um ponto a mais e a menos no critério de maior peso de cada camada e marca a decisão como sensível se a faixa mudar; metas e pesos são revistos uma vez por ano, para todos.</p>
-    <h3>Alertas</h3><p>Critério de peso 15% ou mais com nota 1; público com grau C ou sem dado; dimensão de risco com nota 5; custo acima de 10% do orçamento; contrato de mais de dois anos sem cláusula de saída; proposta sem custo de ativação; “retorno de mídia” em reais usado como argumento. Alertas não mudam a nota, mas exigem justificativa escrita.</p>
+    <h3>Alertas</h3><p>Critério de peso 15% ou mais com nota 1; público com grau C ou sem dado; dimensão de risco com nota 5; custo acima de 30% da verba incentivada ou da verba direta; contrato de mais de dois anos sem cláusula de saída; proposta sem custo de ativação; “retorno de mídia” em reais usado como argumento. Alertas não mudam a nota, mas exigem justificativa escrita.</p>
     <h3>Preenchimento automático</h3><p>Use “Copiar comando para IA”, cole o comando em qualquer IA junto com o PDF da proposta e traga a resposta para “Importar preenchimento”. Também dá para pedir ao Claude, na conversa, que gere o preenchimento. Tudo que vem de IA aparece marcado como pré-preenchido e precisa ser revisado antes da decisão.</p>
     <h3>Versão</h3><p>Régua versão 2 (dezembro de 2026). Metas, pesos e o limite de concentração são uma proposta a validar com a gerência. Avaliações feitas na régua antiga aparecem marcadas no ranking; ao abrir, as notas com correspondência são trazidas para a versão 2.</p></div>
     <div class="card texto"><h2>Para o administrador do Firebase</h2><p>As avaliações ficam na coleção <b>avaliacoes</b>. Se a página avisar que o Firebase recusou a leitura ou a gravação, acrescente esta regra às regras do Firestore (dentro de <code>match /databases/{database}/documents</code>):</p>
@@ -646,7 +652,7 @@ function lerCampos(){
   const a=S.atual;if(!a||!$('#f-nome'))return;
   const v=id=>($('#'+id)||{}).value;
   a.nome=v('f-nome').trim();a.proponente=v('f-proponente').trim();a.local=v('f-local').trim();a.periodo=v('f-periodo').trim();a.resumo=v('f-resumo');
-  a.custoAnual=numero(v('f-custo'));a.ativacaoAnual=numero(v('f-ativ'));a.anos=numero(v('f-anos'));
+  a.custoAnual=numero(v('f-custo'));a.custoDireto=numero(v('f-dir'));a.ativacaoAnual=numero(v('f-ativ'));a.anos=numero(v('f-anos'));
   a.publicoAno=numero(v('f-pub'));a.grau=v('f-grau')||'C';a.fontePublico=v('f-fonte').trim();
   a.usaAVE=!!($('#f-ave')&&$('#f-ave').checked);
   a.evidencias=v('f-evid');a.pendencias=v('f-pend');
@@ -675,10 +681,10 @@ function janelaComando(){
     <div class="acoes" style="margin-top:10px"><button class="btn pri" data-acao="copiar-cmd">Copiar comando</button><button class="btn" data-acao="fechar">Fechar</button></div>`);
 }
 function csv(){
-  const cab=['Projeto','Proponente','Natureza','Régua','Custo anual','Ativação anual','Público/ano','Grau','Custo efetivo','Q','A','E','R','Índice','Faixa','Decisão','Matriz','Sensível','Alertas','Filtros que falharam',...QUALIDADE.map(c=>c.k),...ADERENCIA.map(c=>c.k),...RISCOS.map(r=>'Risco '+r.nome),'Atualizado em','Por'];
+  const cab=['Projeto','Proponente','Natureza','Régua','Custo anual','Parte direta','Ativação anual','Público/ano','Grau','Custo efetivo','Q','A','E','R','Índice','Faixa','Decisão','Matriz','Sensível','Alertas','Filtros que falharam',...QUALIDADE.map(c=>c.k),...ADERENCIA.map(c=>c.k),...RISCOS.map(r=>'Risco '+r.nome),'Atualizado em','Por'];
   const q=v=>{v=v===null||v===undefined?'':String(v);return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
   const nb=v=>v===null||v===undefined?'':String(Math.round(v*100)/100).replace('.',',');
-  const lin=S.lista.map(a=>{const c=calcular(a);return[a.nome,a.proponente,c.nat,'v'+c.v,nb(a.custoAnual),nb(a.ativacaoAnual),nb(a.publicoAno??a.pessoasAno??a.convidadosAno),a.grau||'',nb(c.cpp),nb(c.Q),nb(c.A),c.ef,c.risco,nb(c.indice),c.faixaTxt,c.decisaoTxt,c.matrizTxt,c.sensivel?'sim':'não',c.alertas.join(' | '),c.falhou.join(', '),
+  const lin=S.lista.map(a=>{const c=calcular(a);return[a.nome,a.proponente,c.nat,'v'+c.v,nb(a.custoAnual),nb(a.custoDireto),nb(a.ativacaoAnual),nb(a.publicoAno??a.pessoasAno??a.convidadosAno),a.grau||'',nb(c.cpp),nb(c.Q),nb(c.A),c.ef,c.risco,nb(c.indice),c.faixaTxt,c.decisaoTxt,c.matrizTxt,c.sensivel?'sim':'não',c.alertas.join(' | '),c.falhou.join(', '),
     ...QUALIDADE.map(cr=>(a.q&&a.q[cr.k]&&a.q[cr.k].n)||''),...ADERENCIA.map(cr=>(a.ad&&a.ad[cr.k]&&a.ad[cr.k].n)||''),...RISCOS.map(r=>(a.riscos&&a.riscos[r.k]&&a.riscos[r.k].n)||''),a.atualizadoEm||'',a.atualizadoPor||''].map(q).join(';');});
   baixar('avaliacoes-patrocinio.csv','\ufeff'+[cab.map(q).join(';'),...lin].join('\n'),'text/csv;charset=utf-8');
 }
