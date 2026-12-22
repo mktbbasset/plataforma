@@ -622,10 +622,8 @@ function painel(){
 }
 function telaMetodo(){
   const regra=`match /avaliacoes/{id} {
-  allow read: if request.auth != null
-    && exists(/databases/$(database)/documents/equipe/$(request.auth.token.email));
-  allow write: if request.auth != null
-    && get(/databases/$(database)/documents/equipe/$(request.auth.token.email)).data.papel in ['admin','gestor','analista'];
+  allow read: if membro();
+  allow write: if escritor();
 }`;
   const tabQ=`<div class="tbl-wrap" style="margin:6px 0 10px"><table class="tbl" style="min-width:560px"><thead><tr><th>Critério</th>${Object.keys(NATUREZAS).map(k=>`<th>${k}</th>`).join('')}</tr></thead><tbody>${QUALIDADE.map((c,i)=>`<tr style="cursor:default"><td>${c.k} ${c.nome}</td>${Object.keys(NATUREZAS).map(k=>`<td class="num">${PESOS_Q[k][i]}%</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   $('#corpo').innerHTML=`<div class="card texto"><h2>Como funciona</h2>
