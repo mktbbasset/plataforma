@@ -83,6 +83,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--azul-soft);borde
 .notas button{flex:1;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 0;font-weight:800;cursor:pointer}
 .notas button[aria-pressed="true"]{background:var(--azul);border-color:var(--azul);color:#fff}
 .notas button.nd{flex:1.6;font-size:12px;font-weight:700}
+.notas.nivel button{font-size:11.5px;font-weight:700;padding:6px 2px;line-height:1.15}
+.notas.nivel button[data-v="4"][aria-pressed="true"],.notas.nivel button[data-v="5"][aria-pressed="true"]{background:var(--bad);border-color:var(--bad)}
 .notas button.nd[aria-pressed="true"]{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
 .crit textarea{min-height:40px;margin-top:6px;font-size:13.5px}
 .filtro{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
@@ -233,6 +235,9 @@ const RISCOS=[
   {k:'reputacao',nome:'Reputação e regulação',txt:'Há risco de imagem, polêmica ou conflito com regras do setor?'},
   {k:'contratual',nome:'Contratual',txt:'O contrato é longo, sem metas e sem cláusula de saída?'}
 ];
+/* Risco: guardado de 1 a 5, mostrado sempre como nível (quanto maior, pior) */
+const NIVEL_RISCO=['','Muito baixo','Baixo','Médio','Alto','Muito alto'];
+const nivelRisco=v=>NIVEL_RISCO[v]||'—';
 const GRAUS={A:{nome:'A · dado de terceiro ou auditado',f:1},B:{nome:'B · declarado com memória de cálculo ou histórico',f:0.75},C:{nome:'C · estimativa sem fonte',f:0.5}};
 const FILTROS=[
   {k:'conformidade',nome:'Conformidade',txt:'Proponente regular, sem conflito de interesse, dentro das regras de patrocínio da SECOM'},
@@ -241,8 +246,8 @@ const FILTROS=[
   {k:'dados',nome:'Dados mínimos',txt:'Orçamento detalhado, contrapartidas descritas, público estimado com fonte e cronograma'},
   {k:'concentracao',nome:'Concentração',txt:'Custo anual até 30% da verba de onde sai o dinheiro: R$ 6,9 mi no incentivado (sobre R$ 23 mi) e R$ 3,4 mi no direto (sobre R$ 11,35 mi), salvo decisão da diretoria'}
 ];
-const DECISOES=[[3.5,'aprovar','Aprovar'],[2.8,'condicoes','Aprovar com condições'],[2.0,'renegociar','Renegociar'],[-1,'recusar','Recusar como está']];
-const MATRIZ={seguir:'Seguir: a faixa do índice decide',outra:'Indicar a outra empresa do conglomerado',formato:'Renegociar o formato',recusar:'Recusar'};
+const DECISOES=[[3.5,'aprovar','Aprovar'],[2.8,'condicoes','Aprovar com condições'],[2.0,'renegociar','Renegociar'],[-1,'recusar','Não recomendar no formato atual']];
+const MATRIZ={seguir:'Seguir: a faixa do índice decide',outra:'Indicar a outra empresa do conglomerado',formato:'Renegociar o formato',recusar:'Não recomendar'};
 
 /* ---------- Cálculo ---------- */
 const nota=x=>{const n=x&&x.n;return n>=1&&n<=5?n:null;};
@@ -281,7 +286,7 @@ function calcular(a){
   const falhou=FILTROS.filter(f=>fil[f.k]==='nao').map(f=>f.nome);
   const pendentes=FILTROS.filter(f=>fil[f.k]!=='sim'&&fil[f.k]!=='nao').map(f=>f.nome);
   const fx=faixa(iv);
-  const decisao=falhou.length?'devolver':fx[1],decisaoTxt=falhou.length?'Devolver (filtro)':fx[2];
+  const decisao=falhou.length?'devolver':fx[1],decisaoTxt=falhou.length?'Não atende aos filtros':fx[2];
   const matriz=Q>=3?(A>=3?'seguir':'outra'):(A>=3?'formato':'recusar');
   /* teste de sensibilidade: ±1 no critério de maior peso de cada camada */
   const iq=pq.indexOf(Math.max(...pq)),ia=pa.indexOf(Math.max(...pa));
@@ -297,9 +302,9 @@ function calcular(a){
   const criticos=[...QUALIDADE.filter((c,i)=>pq[i]>=15&&(nq[c.k]??1)===1).map(c=>c.k),...ADERENCIA.filter((c,i)=>pa[i]>=15&&(na[c.k]??1)===1).map(c=>c.k)];
   if(criticos.length)alertas.push('Critério de peso alto com nota 1 ou sem nota: '+criticos.join(', '));
   if(!(a.publicoAno>0))alertas.push('Público sem dado');else if((a.grau||'C')==='C')alertas.push('Público com grau C (estimativa sem fonte)');
-  if(rn.some(x=>x===5))alertas.push('Dimensão de risco com nota 5');
-  if(cInc>ORC_INC*LIMITE_CONC)alertas.push('Parte incentivada acima de 30% da verba incentivada ('+Math.round(cInc/ORC_INC*100)+'%)');
-  if(cDir>ORC_DIR*LIMITE_CONC)alertas.push('Parte direta acima de 30% da verba de patrocínio direto ('+Math.round(cDir/ORC_DIR*100)+'%)');
+  if(rn.some(x=>x===5))alertas.push('Dimensão com risco muito alto');
+  if(cInc>ORC_INC*LIMITE_CONC)alertas.push('Parte incentivada acima da referência de 30% da verba incentivada ('+Math.round(cInc/ORC_INC*100)+'%)');
+  if(cDir>ORC_DIR*LIMITE_CONC)alertas.push('Parte direta acima da referência de 30% da verba de patrocínio direto ('+Math.round(cDir/ORC_DIR*100)+'%)');
   if((a.anos||0)>2&&a.saida!=='sim')alertas.push('Contrato de mais de dois anos sem cláusula de saída confirmada');
   if(a.ativacaoAnual===null||a.ativacaoAnual===undefined)alertas.push('Proposta sem custo de ativação');
   if(a.usaAVE)alertas.push('“Retorno de mídia” em reais usado como argumento de valor');
@@ -442,7 +447,7 @@ function importar(o,base){
   if(a.publicoAno===null)prob.push('Público por ano não informado: a eficiência fica com nota 1.');
   const c2=calcular(a);
   if(c2.semNota)prob.push(c2.semNota+' critério'+(c2.semNota>1?'s':'')+' sem nota (contam como 1).');
-  if(c2.riscoSem)prob.push(c2.riscoSem+' dimens'+(c2.riscoSem>1?'ões':'ão')+' de risco sem nota (contam como 5).');
+  if(c2.riscoSem)prob.push(c2.riscoSem+' dimens'+(c2.riscoSem>1?'ões':'ão')+' de risco sem classificação (contam como risco muito alto).');
   return{a,prob};
 }
 
@@ -467,7 +472,7 @@ Regras obrigatórias:
 6. Notas de 1 a 5, inteiras, seguindo as âncoras abaixo. Se não houver base no documento para dar nota, use null. Em cada nota, explique o motivo em uma frase e cite a página do documento quando possível.
 7. A visibilidade de mídia (Q3) avalia a qualidade da exposição (transmissão garantida, posição, nitidez, duração, medição independente). "Retorno de mídia" ou "valor equivalente em publicidade" em reais não aumenta a nota; se o documento usar esse argumento, marque contrato.usa_retorno_midia como true.
 8. filtros e contrato.clausula_saida: responda "sim", "nao" ou "pendente". Use "pendente" quando o documento não permitir concluir.
-9. risco: nota de 1 (baixo) a 5 (muito alto) em cada uma das cinco dimensões.
+9. risco: nível de risco de cada uma das cinco dimensões, de 1 a 5, em que 1 = muito baixo, 2 = baixo, 3 = médio, 4 = alto e 5 = muito alto. Atenção: aqui, quanto maior o número, pior.
 10. evidencias: até 6 trechos copiados literalmente do documento, com no máximo 25 palavras cada, que sustentem os números principais.
 11. pendencias: o que falta no documento para uma decisão.
 12. Responda só com o JSON, sem texto antes ou depois.
@@ -538,12 +543,12 @@ function telaRanking(){
       <label class="muted" style="font-size:13px;font-weight:700">Ordenar por <select id="ordem" style="width:auto;margin-left:6px">${[['indice','Índice'],['custo','Custo anual'],['nome','Nome'],['data','Atualização']].map(([k,t])=>`<option value="${k}"${S.ordem===k?' selected':''}>${t}</option>`).join('')}</select></label>
       <button class="btn" data-acao="csv"${rows.length?'':' disabled'}>Exportar planilha</button>
     </div>
-    ${rows.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Projeto</th><th>Custo anual</th><th>Custo efetivo</th><th>Q</th><th>A</th><th>E</th><th>R</th><th>Índice</th><th>Decisão</th><th>Matriz</th><th>Alertas</th></tr></thead><tbody>
+    ${rows.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Projeto</th><th>Custo anual</th><th>Custo efetivo</th><th>Q</th><th>A</th><th>E</th><th>Risco</th><th>Índice</th><th>Decisão</th><th>Matriz</th><th>Alertas</th></tr></thead><tbody>
     ${rows.map((r,i)=>`<tr data-abrir="${esc(r.a.id)}"><td class="num">${i+1}</td>
       <td><b>${esc(r.a.nome||'Sem nome')}</b>${r.a.origem==='ia'?'<span class="origem">pré-preenchida</span>':''}${r.c.v===1?'<span class="origem">régua antiga</span>':''}<div class="muted" style="font-size:12.5px">${esc([r.c.nat&&NATUREZAS[r.c.nat]?r.c.nat+' '+NATUREZAS[r.c.nat].nome:'',r.a.proponente].filter(Boolean).join(' · '))}</div></td>
       <td class="num">${r.c.custo?compact(r.c.custo):'—'}</td>
       <td class="num">${r.c.cpp!==null?brl(r.c.cpp)+'<div class="muted" style="font-size:12px">'+esc(r.c.unid)+'</div>':'sem dado'}</td>
-      <td class="num">${r.c.Q===null?'—':d2(r.c.Q)}</td><td class="num">${d2(r.c.A)}</td><td class="num">${r.c.ef}</td><td class="num">${r.c.risco}</td>
+      <td class="num">${r.c.Q===null?'—':d2(r.c.Q)}</td><td class="num">${d2(r.c.A)}</td><td class="num">${r.c.ef}</td><td>${nivelRisco(r.c.risco)}</td>
       <td><div style="display:flex;align-items:center;gap:8px"><b class="num">${d2(r.c.indice)}</b><div class="barra" style="flex:1"><i style="width:${Math.max(0,Math.min(100,r.c.indice/5*100))}%"></i></div></div></td>
       <td>${pill(r.c.decisao,r.c.decisaoTxt)}${r.c.sensivel?'<div class="muted" style="font-size:12px;margin-top:3px">decisão sensível</div>':''}</td>
       <td style="font-size:12.5px">${esc(r.c.matrizTxt)}</td>
@@ -584,9 +589,9 @@ function telaFicha(){
       <div class="grid2" style="margin-top:12px">${campo('f-pub',esc(N.publico),fmtNum(a.publicoAno),'Sem seguidores, impressões ou “alcance potencial”','text','inputmode="numeric"')}
       <label class="campo" for="f-grau">Grau de confiança do dado<span class="dica">A vale 100%, B 75%, C 50%</span><select id="f-grau"${ro}>${Object.entries(GRAUS).map(([k,g])=>`<option value="${k}"${(a.grau||'C')===k?' selected':''}>${g.nome}</option>`).join('')}</select></label></div>
       <div style="margin-top:12px">${campo('f-fonte','Fonte do dado de público',a.fontePublico,'De onde vem o número e como foi calculado.')}</div></div>
-    <div class="card"><h2>5. Risco (R)</h2><p class="sub">De 1 (baixo) a 5 (muito alto). O risco final é a média arredondada; se alguma dimensão tiver 5, fica no mínimo 4. Sem nota, a dimensão conta como 5.</p>
+    <div class="card"><h2>5. Risco</h2><p class="sub">Diferente das outras notas, aqui se marca o <b>nível de risco</b>: quanto mais alto, pior. O risco final é o nível médio das cinco dimensões; se alguma for “muito alto”, o final fica no mínimo “alto”. Dimensão sem classificação conta como “muito alto”. Desconto no índice: muito baixo 0%, baixo 10%, médio 20%, alto 30%, muito alto 40%.</p>
       ${RISCOS.map(r=>{const n=a.riscos[r.k]||{};return `<div class="crit"><div><div class="nome">${r.nome}</div><div class="ancora">${r.txt}</div><textarea data-motivo="riscos:${r.k}" placeholder="Por quê?"${ro}>${esc(n.m||'')}</textarea></div>
-        <div><div class="notas" data-nota="riscos:${r.k}">${[1,2,3,4,5].map(v=>`<button type="button" data-v="${v}" aria-pressed="${n.n===v}"${ro}>${v}</button>`).join('')}<button type="button" class="nd" data-v="" aria-pressed="${!n.n}"${ro}>sem nota</button></div></div></div>`;}).join('')}
+        <div><div class="notas nivel" data-nota="riscos:${r.k}">${[1,2,3,4,5].map(v=>`<button type="button" data-v="${v}" aria-pressed="${n.n===v}"${ro}>${NIVEL_RISCO[v]}</button>`).join('')}<button type="button" class="nd" data-v="" aria-pressed="${!n.n}"${ro}>sem classificação</button></div></div></div>`;}).join('')}
       <div class="filtro"><div><b>Cláusula de saída no contrato</b><div class="muted" style="font-size:13px">Saída antecipada por desempenho ou mudança de estratégia</div></div><div class="seg" data-campo="saida">${[['sim','Sim'],['nao','Não'],['pendente','Pendente']].map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${(a.saida||'pendente')===v}"${ro}>${t}</button>`).join('')}</div></div>
       <label class="filtro" style="cursor:pointer"><div><b>A proposta usa “retorno de mídia” em reais como argumento</b><div class="muted" style="font-size:13px">Valor equivalente em publicidade não é medida de valor (Princípios de Barcelona)</div></div><div><input type="checkbox" id="f-ave"${a.usaAVE?' checked':''}${ro} style="width:20px;height:20px"></div></label></div>
     <div class="card"><h2>Evidências e pendências</h2>
@@ -602,7 +607,7 @@ function painel(){
   if(c.falhou.length)avisos.push('Falhou nos filtros: '+c.falhou.join(', ')+'. A proposta volta ao proponente; o índice abaixo é só informativo.');
   else if(c.pendentes.length)avisos.push('Filtros pendentes: '+c.pendentes.join(', ')+'.');
   if(c.semNota)avisos.push(c.semNota+' critério'+(c.semNota>1?'s':'')+' sem nota, contando como 1.');
-  if(c.riscoSem)avisos.push(c.riscoSem+' dimens'+(c.riscoSem>1?'ões':'ão')+' de risco sem nota, contando como 5.');
+  if(c.riscoSem)avisos.push(c.riscoSem+' dimens'+(c.riscoSem>1?'ões':'ão')+' de risco sem classificação, contando como risco muito alto.');
   const meta=c.meta?brl(c.meta)+' '+c.unid:'sem meta (neutra)';
   p.innerHTML=`<div class="res" aria-live="polite"><div class="rot">Índice de Viabilidade</div><div class="grande num">${d2(c.indice)}</div><div style="margin-bottom:6px">${pill(c.decisao,c.decisaoTxt)}</div>
     ${c.falhou.length?`<div style="font-size:13px;color:#C9CFF5;margin-bottom:6px">Faixa do índice: ${esc(c.faixaTxt)}</div>`:''}
@@ -612,13 +617,13 @@ function painel(){
     <div class="linha"><span>Custo ${esc(c.unid)} efetivo</span><b>${c.cpp!==null?brl(c.cpp):'sem dado'}</b></div>
     <div class="linha"><span>Meta da natureza</span><b>${meta}</b></div>
     <div class="linha"><span>Eficiência (E)</span><b>${c.ef}</b></div>
-    <div class="linha"><span>Risco (desconto)</span><b>${c.risco} (−${Math.round((1-c.fator)*100)}%)</b></div>
+    <div class="linha"><span>Risco</span><b>${nivelRisco(c.risco)} (desconto de ${Math.round((1-c.fator)*100)}%)</b></div>
     <div class="linha"><span>Custo anual total</span><b>${c.custo?compact(c.custo):'—'}</b></div>
     <div class="linha"><span>Fatia da verba</span><b>${c.custo?Math.round(c.concInc*100)+'% do incentivado · '+Math.round(c.concDir*100)+'% do direto':'—'}</b></div>
     <div class="linha"><span>Teste de sensibilidade</span><b>${c.sensivel?'decisão sensível':'estável'}</b></div>
     ${c.alertas.length?`<div class="aviso"><b>Alertas (exigem justificativa escrita):</b><br>${c.alertas.map(x=>'• '+esc(x)).join('<br>')}</div>`:''}
     ${avisos.length?`<div class="aviso">${avisos.map(esc).join('<br>')}</div>`:''}</div>
-    <p class="muted" style="font-size:12.5px;margin:10px 4px 0">Índice = (0,3 × Q + 0,4 × A + 0,3 × E) × (1 − 0,1 × (R − 1)). Faixas: 3,5 ou mais aprovar · 2,8 a 3,49 aprovar com condições · 2,0 a 2,79 renegociar · abaixo de 2,0 recusar como está. Matriz com corte em 3 para Q e A.</p>`;
+    <p class="muted" style="font-size:12.5px;margin:10px 4px 0">Índice = (0,3 × Q + 0,4 × A + 0,3 × E) × (1 − desconto do risco). Faixas: 3,5 ou mais aprovar · 2,8 a 3,49 aprovar com condições · 2,0 a 2,79 renegociar · abaixo de 2,0 não recomendar no formato atual. Matriz com corte em 3 para Q e A.</p>`;
 }
 function telaMetodo(){
   const regra=`match /avaliacoes/{id} {
@@ -633,10 +638,10 @@ function telaMetodo(){
     <h3>2. Camada 1 · qualidade da propriedade (Q)</h3><p>Nove critérios, com pesos que mudam conforme a natureza. Peso 0 significa que o critério não se aplica.</p>${tabQ}
     <h3>3. Camada 2 · aderência à BB Asset (A)</h3><p>${ADERENCIA.map((c,i)=>`${c.k} ${c.nome} (${PESOS_A.pad[i]}% no perfil padrão; ${PESOS_A.soc[i]}% no social)`).join(' · ')}.</p>
     <h3>4. Eficiência (E)</h3><p>Custo anual total (cota + ativação) dividido pelo público efetivo, que é o público declarado vezes o grau de confiança (A 100%, B 75%, C 50%). Nota 5 até a meta, 4 até o dobro, 3 até o quádruplo, 2 até oito vezes e 1 acima disso ou sem dado. Projetos sociais recebem 3, neutra.</p>
-    <h3>5. Risco (R)</h3><p>Cinco dimensões: execução, resultado, financeiro, reputação e regulação, contratual. O risco final é a média arredondada; com qualquer dimensão em 5, fica no mínimo 4. Cada ponto acima de 1 desconta 10% do índice.</p>
-    <h3>6. Índice, decisão e matriz</h3><p>Índice = (0,3 × Q + 0,4 × A + 0,3 × E) × (1 − 0,1 × (R − 1)). 3,5 ou mais: aprovar. De 2,8 a 3,49: aprovar com condições. De 2,0 a 2,79: renegociar. Abaixo de 2,0: recusar como está. A matriz Q × A, com corte em 3, diz o que fazer: seguir, indicar a outra empresa do conglomerado, renegociar o formato ou recusar.</p>
+    <h3>5. Risco</h3><p>Cinco dimensões: execução, resultado, financeiro, reputação e regulação, contratual. Cada uma recebe um nível de risco: muito baixo, baixo, médio, alto ou muito alto. Ao contrário das outras notas, aqui quanto mais alto, pior. O risco final é o nível médio; com qualquer dimensão em “muito alto”, fica no mínimo “alto”. O risco não soma pontos: ele dá um desconto no índice, de 0% (muito baixo) a 40% (muito alto), em passos de 10%.</p>
+    <h3>6. Índice, decisão e matriz</h3><p>Índice = (0,3 × Q + 0,4 × A + 0,3 × E) × (1 − desconto do risco). 3,5 ou mais: aprovar. De 2,8 a 3,49: aprovar com condições. De 2,0 a 2,79: renegociar. Abaixo de 2,0: não recomendar no formato atual. A matriz Q × A, com corte em 3, diz o que fazer: seguir, indicar a outra empresa do conglomerado, renegociar o formato ou não recomendar.</p>
     <h3>Regras de justiça</h3><p>Classificar a natureza antes de pontuar; duas pessoas pontuam sem combinar e discutem diferenças maiores que um ponto; o preço (Q8 e eficiência) é pontuado por último; toda nota tem justificativa; a página refaz o cálculo com um ponto a mais e a menos no critério de maior peso de cada camada e marca a decisão como sensível se a faixa mudar; metas e pesos são revistos uma vez por ano, para todos.</p>
-    <h3>Alertas</h3><p>Critério de peso 15% ou mais com nota 1; público com grau C ou sem dado; dimensão de risco com nota 5; custo acima de 30% da verba incentivada ou da verba direta; contrato de mais de dois anos sem cláusula de saída; proposta sem custo de ativação; “retorno de mídia” em reais usado como argumento. Alertas não mudam a nota, mas exigem justificativa escrita.</p>
+    <h3>Alertas</h3><p>Critério de peso 15% ou mais com nota 1; público com grau C ou sem dado; dimensão com risco muito alto; custo acima de 30% da verba incentivada ou da verba direta; contrato de mais de dois anos sem cláusula de saída; proposta sem custo de ativação; “retorno de mídia” em reais usado como argumento. Alertas não mudam a nota, mas exigem justificativa escrita.</p>
     <h3>Preenchimento automático</h3><p>Use “Copiar comando para IA”, cole o comando em qualquer IA junto com o PDF da proposta e traga a resposta para “Importar preenchimento”. Também dá para pedir ao Claude, na conversa, que gere o preenchimento. Tudo que vem de IA aparece marcado como pré-preenchido e precisa ser revisado antes da decisão.</p>
     <h3>Versão</h3><p>Régua versão 2 (dezembro de 2026). Metas, pesos e o limite de concentração são uma proposta a validar com a gerência. Avaliações feitas na régua antiga aparecem marcadas no ranking; ao abrir, as notas com correspondência são trazidas para a versão 2.</p></div>
     <div class="card texto"><h2>Para o administrador do Firebase</h2><p>As avaliações ficam na coleção <b>avaliacoes</b>. Se a página avisar que o Firebase recusou a leitura ou a gravação, acrescente esta regra às regras do Firestore (dentro de <code>match /databases/{database}/documents</code>):</p>
@@ -679,11 +684,11 @@ function janelaComando(){
     <div class="acoes" style="margin-top:10px"><button class="btn pri" data-acao="copiar-cmd">Copiar comando</button><button class="btn" data-acao="fechar">Fechar</button></div>`);
 }
 function csv(){
-  const cab=['Projeto','Proponente','Natureza','Régua','Custo anual','Parte direta','Ativação anual','Público/ano','Grau','Custo efetivo','Q','A','E','R','Índice','Faixa','Decisão','Matriz','Sensível','Alertas','Filtros que falharam',...QUALIDADE.map(c=>c.k),...ADERENCIA.map(c=>c.k),...RISCOS.map(r=>'Risco '+r.nome),'Atualizado em','Por'];
+  const cab=['Projeto','Proponente','Natureza','Régua','Custo anual','Parte direta','Ativação anual','Público/ano','Grau','Custo efetivo','Q','A','E','Risco','Índice','Faixa','Decisão','Matriz','Sensível','Alertas','Filtros que falharam',...QUALIDADE.map(c=>c.k),...ADERENCIA.map(c=>c.k),...RISCOS.map(r=>'Risco '+r.nome),'Atualizado em','Por'];
   const q=v=>{v=v===null||v===undefined?'':String(v);return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
   const nb=v=>v===null||v===undefined?'':String(Math.round(v*100)/100).replace('.',',');
-  const lin=S.lista.map(a=>{const c=calcular(a);return[a.nome,a.proponente,c.nat,'v'+c.v,nb(a.custoAnual),nb(a.custoDireto),nb(a.ativacaoAnual),nb(a.publicoAno??a.pessoasAno??a.convidadosAno),a.grau||'',nb(c.cpp),nb(c.Q),nb(c.A),c.ef,c.risco,nb(c.indice),c.faixaTxt,c.decisaoTxt,c.matrizTxt,c.sensivel?'sim':'não',c.alertas.join(' | '),c.falhou.join(', '),
-    ...QUALIDADE.map(cr=>(a.q&&a.q[cr.k]&&a.q[cr.k].n)||''),...ADERENCIA.map(cr=>(a.ad&&a.ad[cr.k]&&a.ad[cr.k].n)||''),...RISCOS.map(r=>(a.riscos&&a.riscos[r.k]&&a.riscos[r.k].n)||''),a.atualizadoEm||'',a.atualizadoPor||''].map(q).join(';');});
+  const lin=S.lista.map(a=>{const c=calcular(a);return[a.nome,a.proponente,c.nat,'v'+c.v,nb(a.custoAnual),nb(a.custoDireto),nb(a.ativacaoAnual),nb(a.publicoAno??a.pessoasAno??a.convidadosAno),a.grau||'',nb(c.cpp),nb(c.Q),nb(c.A),c.ef,nivelRisco(c.risco),nb(c.indice),c.faixaTxt,c.decisaoTxt,c.matrizTxt,c.sensivel?'sim':'não',c.alertas.join(' | '),c.falhou.join(', '),
+    ...QUALIDADE.map(cr=>(a.q&&a.q[cr.k]&&a.q[cr.k].n)||''),...ADERENCIA.map(cr=>(a.ad&&a.ad[cr.k]&&a.ad[cr.k].n)||''),...RISCOS.map(r=>(a.riscos&&a.riscos[r.k]&&a.riscos[r.k].n)?nivelRisco(a.riscos[r.k].n):''),a.atualizadoEm||'',a.atualizadoPor||''].map(q).join(';');});
   baixar('avaliacoes-patrocinio.csv','\ufeff'+[cab.map(q).join(';'),...lin].join('\n'),'text/csv;charset=utf-8');
 }
 
