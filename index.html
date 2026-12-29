@@ -537,6 +537,78 @@ th.r .th-ord{justify-content:flex-end}
   .top-right .who select{min-width:0;width:100%}
   .top-right .who .role-tag{display:none}
 }
+/* Dashboard */
+.dash{display:grid;gap:18px}
+.dgrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.dcard{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:24px 26px;box-shadow:var(--shadow);min-width:0}
+.dcard h2{font-size:14px;font-weight:700;color:var(--muted);margin:0 0 2px;letter-spacing:.01em}
+.dsub{font-size:13px;color:var(--muted);margin:0 0 16px}
+.dnum{font-size:40px;font-weight:800;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums}
+.dnum.sm{font-size:26px}
+.dlbl{font-size:12.5px;color:var(--muted);font-weight:600}
+.dring{display:flex;gap:28px;align-items:center;flex-wrap:wrap}
+.dring svg{width:176px;height:176px;flex:none}
+.dring .track{fill:none;stroke:var(--surface-2);stroke-width:16}
+.dring .arc{fill:none;stroke-width:16;stroke-linecap:round}
+.dring .seg{fill:none;stroke-width:16;cursor:pointer;transition:stroke-width .15s}
+.dring .seg:hover{stroke-width:20}
+.dring text{fill:var(--ink);font-family:inherit}
+.dstack{display:grid;gap:14px;min-width:0}
+.dring.sm{gap:18px}.dring.sm svg{width:132px;height:132px}
+.dleg{display:grid;gap:2px;flex:1;min-width:230px}
+.dleg button,.drow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;background:none;border:0;border-radius:10px;padding:7px 8px;margin:0 -8px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.dleg button:hover,.drow:hover{background:var(--surface-2)}
+.dleg .dn{font-weight:600;font-size:13.5px;line-height:1.25;overflow-wrap:anywhere}
+.dleg .dv{font-weight:800;font-size:13.5px;text-align:right;font-variant-numeric:tabular-nums}
+.dleg .dv small{display:block;font-weight:600;color:var(--muted);font-size:11.5px}
+.drow{grid-template-columns:minmax(80px,150px) minmax(0,1fr) auto}
+.drow .t{height:10px;background:var(--surface-2);border-radius:6px;overflow:hidden}
+.drow .t i{display:block;height:100%;border-radius:6px;background:var(--azul);transform-origin:left}
+.drow .dn{font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drow .dv{font-weight:800;font-size:13.5px;text-align:right;min-width:70px;font-variant-numeric:tabular-nums}
+.drow .dv small{display:block;font-weight:600;color:var(--muted);font-size:11.5px}
+.dmeses{display:flex;gap:6px;align-items:flex-end;height:190px;margin-top:6px}
+.dmes{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:100%;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;border-radius:10px}
+.dmes:hover .dcol{filter:brightness(.96)}
+.dmes .dv{font-size:10.5px;font-weight:700;color:var(--muted);height:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dmes .dcolw{width:100%;max-width:44px;flex:1;display:flex;align-items:flex-end}
+.dmes .dcol{position:relative;width:100%;background:color-mix(in srgb,var(--azul) 24%,var(--surface));border-radius:9px;overflow:hidden;transform-origin:bottom;min-height:3px}
+.dmes .dcol i{position:absolute;left:0;right:0;bottom:0;background:var(--azul);border-radius:0 0 0 0}
+.dmes .dm{font-size:11.5px;font-weight:600;color:var(--muted)}
+.dmes.hoje .dm{color:var(--ink);font-weight:800}
+.dmes.hoje .dm::after{content:"";display:block;height:3px;border-radius:2px;background:var(--amarelo);margin-top:3px;outline:1px solid var(--line)}
+.dleg2{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:12px}
+.dleg2 i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.detapas{display:flex;height:14px;border-radius:8px;overflow:hidden;background:var(--surface-2);margin:12px 0 14px;gap:2px}
+.detapas span{display:block;height:100%}
+.dkp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dkp button{background:var(--surface-2);border:0;border-radius:16px;padding:12px 14px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.dkp button:hover{filter:brightness(.97)}
+.dkp b{display:block;font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.dkp span{font-size:12.5px;color:var(--muted);font-weight:600}
+.dfatos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.dfatos b{display:block;font-size:22px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.dfatos span{font-size:12px;color:var(--muted);font-weight:600}
+.dpd{display:grid;gap:4px}
+.dpd .t{height:10px;background:var(--surface-2);border-radius:6px;overflow:hidden;position:relative}
+.dpd .t i{display:block;height:100%;border-radius:6px}
+.dempty{color:var(--muted);font-size:13.5px;padding:18px 0}
+.dash.anim .arc,.dash.anim .seg{animation:dring 1s cubic-bezier(.2,.8,.2,1) both}
+.dash.anim .dcol{animation:dgrow .8s cubic-bezier(.2,.8,.2,1) both}
+.dash.anim .drow .t i{animation:dgrowx .8s cubic-bezier(.2,.8,.2,1) both}
+@keyframes dring{from{stroke-dasharray:0 var(--c)}}
+@keyframes dgrow{from{transform:scaleY(0)}}
+@keyframes dgrowx{from{transform:scaleX(0)}}
+@media(max-width:760px){
+  .dgrid2{grid-template-columns:1fr}
+  .dcard{padding:20px 18px;border-radius:20px}
+  .dnum{font-size:34px}
+  .dring{gap:18px;justify-content:center}
+  .dmeses{gap:3px;height:170px}
+  .dmes .dv{display:none}
+  .dmes .dm{font-size:10.5px}
+  .dkp b{font-size:24px}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{
   .side,.top-right,.no-print,.filters,#toast{display:none!important}
@@ -933,7 +1005,7 @@ const equipeTrab=()=>S.equipe.filter(u=>!['admin','brindes','leitura'].includes(
 /* Acesso por módulo (2.2): cada pessoa pode ter só alguns itens do sistema. Gestão e administrador têm tudo;
    quem não tem o campo "acesso" (cadastro antigo) tem tudo; "Só brindes" não tem nenhum. */
 const ACESSO_MODS=[
-  {id:'projetos',t:'Ver projetos',d:'Painel, Projetos, Acompanhamento, Indicadores e Calendário, com o valor de cada projeto'},
+  {id:'projetos',t:'Ver projetos',d:'Painel, Dashboard, Projetos, Acompanhamento, Indicadores e Calendário, com o valor de cada projeto'},
   {id:'criar',t:'Incluir e editar projetos',d:'Cadastra projetos e altera aqueles em que a pessoa é responsável, inclusive os indicadores'},
   {id:'relatorios',t:'Relatórios',d:'Comparativos, gráficos e exportação'},
   {id:'orcamento',t:'Orçamento global',d:'Valor total do ano, saldo livre e lançamentos'},
@@ -948,7 +1020,7 @@ const can=m=>!!acessoDe(user())[m];
 const acessoTotal=u=>ACESSO_MODS.every(m=>acessoDe(u)[m.id]);
 const acessoTxt=a=>ACESSO_MODS.filter(m=>a&&a[m.id]).map(m=>m.t).join(', ')||'nenhum módulo';
 const acessoLer=x=>{if(!x||typeof x!=='object')return undefined;const r={};ACESSO_MODS.forEach(m=>r[m.id]=x[m.id]===true);return r;};
-const VIEW_MOD={projetos:'projetos',indicadores:'projetos',calendario:'projetos',novo:'criar',relatorios:'relatorios',radar:'radar',clipping:'projetos',orcamento:'orcamento'};
+const VIEW_MOD={projetos:'projetos',dashboard:'projetos',indicadores:'projetos',calendario:'projetos',novo:'criar',relatorios:'relatorios',radar:'radar',clipping:'projetos',orcamento:'orcamento'};
 const viewOk=id=>id==='brindes'?(CLOUD&&temBrindes(user())):(!VIEW_MOD[id]||can(VIEW_MOD[id]));
 const temBrindes=u=>!!brNivel(u);
 const nome=id=>S.equipe.find(u=>u.id===id)?.nome||'Pessoa removida';
@@ -1088,11 +1160,12 @@ const UI={view:'painel',ms:'',fabre:false,f:{q:'',nat:[],uf:[],dem:[],resp:[],et
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2400);}
 
 /* ---------- estrutura ---------- */
-const VIEWS=[{id:'painel',t:'Painel'},{id:'projetos',t:'Projetos'},{id:'novo',t:'Novo projeto'},{id:'indicadores',t:'Indicadores'},{id:'calendario',t:'Programação'},{id:'relatorios',t:'Relatórios'},{id:'radar',t:'Radar'},{id:'clipping',t:'Clipping'},{id:'brindes',t:'Brindes'},{sep:true},{id:'orcamento',t:'Orçamento global'},{id:'acessos',t:'Acessos',gestor:true},{id:'config',t:'Configurações',gestor:true},{id:'sistema',t:'Sistema'}];
+const VIEWS=[{id:'painel',t:'Painel'},{id:'dashboard',t:'Dashboard'},{id:'projetos',t:'Projetos'},{id:'novo',t:'Novo projeto'},{id:'indicadores',t:'Indicadores'},{id:'calendario',t:'Programação'},{id:'relatorios',t:'Relatórios'},{id:'radar',t:'Radar'},{id:'clipping',t:'Clipping'},{id:'brindes',t:'Brindes'},{sep:true},{id:'orcamento',t:'Orçamento global'},{id:'acessos',t:'Acessos',gestor:true},{id:'config',t:'Configurações',gestor:true},{id:'sistema',t:'Sistema'}];
 function subtitulo(){
   const g=isGestor(),u=user();
   if(UI.view==='painel'&&!can('projetos'))return 'Itens do sistema liberados para o seu usuário.';
   return({painel:`Olá, ${u.nome.split(' ')[0]}. Visão geral dos projetos${isLeitura()?', somente para consulta':''}.`,
+    dashboard:'O ano em gráficos: quanto foi comprometido, para onde vai e como evolui mês a mês.',
     projetos:UI.proj.modo==='abas'?'Abas por área e por tipo de gasto, com a síntese mês a mês, como na planilha do PAC.':'Todos os projetos guarda-chuva cadastrados, com filtros.',
     novo:UI.form&&UI.form.id?'Altere os dados e salve.':'Cadastre um projeto guarda-chuva e suas rubricas de verba.',
     indicadores:'Resultados de público, empregos e redes depois do evento.',
@@ -1177,6 +1250,75 @@ function painelBasico(){
   return `<div class="card"><h2>Olá, ${esc(u.nome.split(' ')[0])}</h2><p class="hint" style="margin:-4px 0 14px">Estes são os itens do sistema liberados para o seu usuário.</p>
     <div class="row" style="flex-wrap:wrap;gap:8px">${atalhos.join('')||'<span class="muted">Nenhum item liberado. Fale com a gestão.</span>'}</div></div>${brindesCard()}`;
 }
+/* ---------- dashboard (versão 2.8): o ano em gráficos, clicáveis ---------- */
+function dashAnelOrc(tot,comp,saldo,temOrc){
+  const r=68,C=2*Math.PI*r,pct=tot?comp/tot:0,ruim=pct>1,arc=Math.min(pct,1)*C;
+  const svg=`<svg viewBox="0 0 176 176" role="img" aria-label="${temOrc?`Comprometido ${pctf(pct)} do orçamento`:'Orçamento não disponível'}">
+    <circle class="track" cx="88" cy="88" r="${r}"/>
+    ${arc>0?`<circle class="arc" cx="88" cy="88" r="${r}" transform="rotate(-90 88 88)" style="stroke:${ruim?'var(--bad)':'var(--azul)'};--c:${C};stroke-dasharray:${arc} ${C}"/>`:''}
+    <text x="88" y="${temOrc?86:92}" text-anchor="middle" font-size="${temOrc?30:20}" font-weight="800" letter-spacing="-1">${temOrc?pctf(pct).replace(',0%','%'):'—'}</text>
+    ${temOrc?'<text x="88" y="108" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--muted)">comprometido</text>':''}</svg>`;
+  return svg;
+}
+VIEW_FN.dashboard=function(){
+  const ano=S.anoAtivo,list=projAno(),ativos=list.filter(ativo),hj=today(),ymHoje=hj.slice(0,7);
+  const tot=orcAno(ano),temOrc=can('orcamento')&&tot>0,comp=comprometido(list),saldo=tot-comp,nat=porNat(list);
+  const sumNat=NAT.reduce((a,x)=>a+(nat[x.id]||0),0);
+  const anim=UI.dashAnim?' anim':'';if(UI.dashAnim)setTimeout(()=>{UI.dashAnim=false;},1400);
+  if(!ativos.length)return `<div class="dash"><div class="dcard"><h2>Dashboard ${ano}</h2><div class="dempty">Ainda não há projetos ativos em ${ano}. Quando houver, os gráficos aparecem aqui.</div></div></div>`;
+  /* 1. anel do orçamento */
+  const cardOrc=`<div class="dcard"><h2>Orçamento ${ano}</h2><p class="dsub">${temOrc?'Quanto da verba do ano já está comprometida em projetos':'Valor comprometido em projetos'}</p>
+    <div class="dring">${dashAnelOrc(tot,comp,saldo,temOrc)}
+      <div class="dstack">
+        ${temOrc?`<div><div class="dlbl">Orçamento total</div><div class="dnum sm num">${compact(tot)}</div></div>`:''}
+        <div><div class="dlbl">Comprometido</div><div class="dnum sm num">${compact(comp)}</div></div>
+        ${temOrc?`<div><div class="dlbl">Saldo livre</div><div class="dnum sm num" style="${saldo<0?'color:var(--bad)':''}">${compact(saldo)}</div></div>`:''}
+      </div></div></div>`;
+  /* 2. rosca por natureza */
+  const r2=68,C2=2*Math.PI*r2,gap=sumNat>0&&NAT.filter(x=>nat[x.id]>0).length>1?3:0;let acc=0;
+  const segs=NAT.filter(x=>nat[x.id]>0).map(x=>{const len=nat[x.id]/sumNat*C2,off=-acc;acc+=len;
+    return `<circle class="seg" data-act="dash-go" data-k="nat" data-v="${x.id}" cx="88" cy="88" r="${r2}" transform="rotate(-90 88 88)" style="stroke:${x.cor};--c:${C2};stroke-dasharray:${Math.max(len-gap,.5)} ${C2-len+gap};stroke-dashoffset:${off}"><title>${esc(x.nome)}: ${brl(nat[x.id])} (${pctf(nat[x.id]/sumNat)})</title></circle>`;}).join('');
+  const cardNat=`<div class="dcard"><h2>Por natureza da verba</h2><p class="dsub">Para onde vai o dinheiro. Clique para ver os projetos.</p>
+    <div class="dring sm"><svg viewBox="0 0 176 176" role="img" aria-label="Divisão do valor por natureza"><circle class="track" cx="88" cy="88" r="${r2}"/>${segs}
+      <text x="88" y="86" text-anchor="middle" font-size="22" font-weight="800" letter-spacing="-.5">${compact(sumNat,false)}</text><text x="88" y="106" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--muted)">em projetos</text></svg>
+      <div class="dleg">${NAT.filter(x=>nat[x.id]>0).sort((a,b)=>nat[b.id]-nat[a.id]).map(x=>`<button type="button" data-act="dash-go" data-k="nat" data-v="${x.id}"><i class="dot" style="background:${x.cor}"></i><span class="dn">${esc(x.curto)}</span><span class="dv">${compact(nat[x.id])}<small>${pctf(nat[x.id]/sumNat)}</small></span></button>`).join('')}</div></div></div>`;
+  /* 3. mês a mês */
+  const meses=[...Array(12)].map((_,i)=>`${ano}-${String(i+1).padStart(2,'0')}`),prev={},pago={};meses.forEach(m=>{prev[m]=0;pago[m]=0;});
+  ativos.forEach(p=>p.rubricas.forEach(r=>parcelasRub(p,r).forEach(q=>{if(prev[q.mes]!=null){prev[q.mes]+=q.valor;if(parcPaga(q))pago[q.mes]+=q.valor;}})));
+  const totPrev=meses.reduce((a,m)=>a+prev[m],0),totPago=meses.reduce((a,m)=>a+pago[m],0),maxM=Math.max(...meses.map(m=>prev[m]),1);
+  const mesMax=meses.reduce((a,m)=>prev[m]>prev[a]?m:a,meses[0]);
+  const AB=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  const cardMes=`<div class="dcard"><div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end"><div><h2>Mês a mês</h2><p class="dsub" style="margin-bottom:0">Valor previsto em cada mês e quanto já foi pago. Clique em um mês para ver os projetos.</p></div>
+      <div style="text-align:right"><div class="dnum sm num">${compact(totPago)}</div><div class="dlbl">pagos de ${compact(totPrev)} previstos${totPrev?` · ${pctf(totPago/totPrev)}`:''}</div></div></div>
+    <div class="dmeses">${meses.map((m,i)=>{const h=prev[m]/maxM*100,pg=prev[m]?pago[m]/prev[m]*100:0;
+      return `<button type="button" class="dmes${m===ymHoje?' hoje':''}${m===mesMax&&prev[m]?' max':''}" data-act="dash-go" data-k="mes" data-v="${m}" title="${capital(fmes(m))}: previsto ${brl(prev[m])}, pago ${brl(pago[m])}"><span class="dv">${prev[m]?compact(prev[m],false):''}</span><span class="dcolw"><span class="dcol" style="height:${Math.max(h,prev[m]?3:0)}%">${pg?`<i style="height:${pg}%"></i>`:''}</span></span><span class="dm">${AB[i]}</span></button>`;}).join('')}</div>
+    <div class="dleg2"><span><i style="background:color-mix(in srgb,var(--azul) 24%,var(--surface))"></i>Previsto</span><span><i style="background:var(--azul)"></i>Pago</span></div></div>`;
+  /* 4. área demandante */
+  const area={};ativos.forEach(p=>area[p.demandante]=(area[p.demandante]||0)+valor(p));
+  const areas=Object.entries(area).sort((a,b)=>b[1]-a[1]),maxA=Math.max(...areas.map(a=>a[1]),1);
+  const cardArea=`<div class="dcard"><h2>Por área demandante</h2><p class="dsub">Valor dos projetos de cada área</p>
+    ${areas.map(([k,v])=>`<button type="button" class="drow" data-act="dash-go" data-k="dem" data-v="${esc(k)}"><span class="dn" title="${esc(k)}">${esc(k)}</span><span class="t"><i style="width:${v/maxA*100}%"></i></span><span class="dv">${compact(v)}<small>${comp?pctf(v/comp):''}</small></span></button>`).join('')}</div>`;
+  /* 5. situação dos projetos */
+  const nEtapa=e=>list.filter(p=>p.etapa===e).length,cores={'Em execução':'var(--n-promo)','Concluído':'var(--ok)','Cancelado':'var(--line)'};
+  const totEt=Math.max(list.length,1);
+  const abertas=ativos.flatMap(p=>pendAbertas(p)),pendTot=abertas.length,pendVenc=abertas.filter(x=>x.data<hj).length,comPend=ativos.filter(p=>pendAbertas(p).length).length;
+  const cardEt=`<div class="dcard"><h2>Situação dos projetos</h2><p class="dsub">${list.filter(ativo).length} ativos em ${ano}</p>
+    <div class="detapas" role="img" aria-label="Projetos por etapa">${ETAPAS.map(e=>nEtapa(e)?`<span style="width:${nEtapa(e)/totEt*100}%;background:${cores[e]}" title="${e}: ${nEtapa(e)}"></span>`:'').join('')}</div>
+    <div class="dkp">${ETAPAS.map(e=>`<button type="button" data-act="dash-go" data-k="etapa" data-v="${e}"><b class="num">${nEtapa(e)}</b><span><i class="dot" style="background:${cores[e]};outline:1px solid var(--line)"></i> ${e}</span></button>`).join('')}</div>
+    <div class="dfatos"><div><b class="num">${pendTot}</b><span>pendências abertas</span></div><div><b class="num" style="${pendVenc?'color:var(--bad)':''}">${pendVenc}</b><span>com prazo vencido</span></div><div><b class="num">${comPend}</b><span>projetos com pendência</span></div></div></div>`;
+  /* 6. pequenas despesas */
+  const lim=+S.config.limitePD||0,mesesPDv=meses.map(m=>[m,pdMes(m)]).filter(([m,v])=>v>0||m===ymHoje);
+  const cardPD=`<div class="dcard"><h2>Pequenas despesas</h2><p class="dsub">${lim?`Quanto do limite de ${brl(lim)} por mês já foi usado`:'Valor lançado por mês'}</p>
+    ${mesesPDv.some(([,v])=>v>0)?mesesPDv.map(([m,v])=>{const u=lim?v/lim:0,k=u>1?'var(--bad)':(u>.8?'var(--warn)':'var(--azul)');
+      return `<button type="button" class="drow" style="grid-template-columns:minmax(70px,110px) minmax(0,1fr) auto" data-act="dash-go" data-k="pd" data-v="${m}"><span class="dn" style="${m===ymHoje?'font-weight:800':''}">${capital(fmes(m)).replace(/ de \d+$/,'')}</span><span class="t"><i style="width:${Math.min(u,1)*100}%;background:${k}"></i></span><span class="dv">${compact(v)}<small>${lim?pctf(u):''}</small></span></button>`;}).join(''):`<div class="dempty">Nenhuma pequena despesa lançada em ${ano}.</div>`}</div>`;
+  /* 7. UF */
+  const ufc={};ativos.forEach(p=>p.localidades.forEach(u=>ufc[u]=(ufc[u]||0)+1));
+  const ufs=Object.entries(ufc).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,8),maxU=Math.max(...ufs.map(u=>u[1]),1);
+  const cardUF=`<div class="dcard"><h2>Projetos por estado</h2><p class="dsub">Em quantos projetos cada UF aparece</p>
+    ${ufs.length?ufs.map(([u,n])=>`<button type="button" class="drow" style="grid-template-columns:minmax(70px,110px) minmax(0,1fr) auto" data-act="dash-go" data-k="uf" data-v="${u}"><span class="dn">${esc((UFS.find(x=>x[0]===u)||[u,u])[1])}</span><span class="t"><i style="width:${n/maxU*100}%"></i></span><span class="dv">${n}</span></button>`).join(''):'<div class="dempty">Nenhum projeto com localidade informada.</div>'}</div>`;
+  return `<div class="dash${anim}"><div class="dgrid2">${cardOrc}${cardNat}</div>${cardMes}<div class="dgrid2">${cardArea}${cardEt}</div><div class="dgrid2">${cardPD}${cardUF}</div></div>`;
+};
+
 VIEW_FN.painel=function(){
   if(!can('projetos'))return painelBasico();
   const g=true,all=projAno(),base=all,hj=today();
@@ -3604,7 +3746,7 @@ const ACT_SIS={
 
 /* ---------- ações ---------- */
 function proj(id){return S.projetos.find(p=>p.id===id);}
-function go(v){UI.view=v;UI.ms='';if(v==='novo'&&!UI.form)UI.form=newDraft();UI.drawer=null;UI.modal=null;render();window.scrollTo(0,0);}
+function go(v){UI.view=v;UI.ms='';UI.dashAnim=(v==='dashboard');if(v==='novo'&&!UI.form)UI.form=newDraft();UI.drawer=null;UI.modal=null;render();window.scrollTo(0,0);}
 const ACT={
   go:t=>go(t.dataset.v),
   novo:()=>{if(!UI.form||UI.form.id){UI.form=newDraft();UI.formErr=null;}go('novo');},
@@ -3632,6 +3774,10 @@ const ACT={
     const p=proj(t.dataset.id);p.pendencias.push({id:uid(),titulo:ti.value.trim(),data:dt.value,feita:false});log(p,`Pendência “${ti.value.trim()}” criada para ${fd(dt.value)}`);persist();render();toast('Pendência adicionada');},
   'pend-del':t=>{const p=proj(t.dataset.id),x=p.pendencias.find(z=>z.id===t.dataset.pid);p.pendencias=p.pendencias.filter(z=>z!==x);log(p,`Pendência “${x.titulo}” excluída`);persist();render();},
   seg:t=>{UI[t.dataset.o][t.dataset.k]=JSON.parse(t.dataset.val);renderView();},
+  'dash-go':t=>{const k=t.dataset.k,v=t.dataset.v;
+    UI.f={q:'',nat:[],uf:[],dem:[],resp:[],etapa:[],pd:'todos',mes:[],meus:false};
+    if(k==='pd'){UI.f.pd='sim';UI.f.mes=[v];}else UI.f[k]=[v];
+    UI.proj.modo='lista';UI.ms='';go('projetos');},
   'clear-f':()=>{UI.f={q:'',nat:[],uf:[],dem:[],resp:[],etapa:[],pd:'todos',mes:[],meus:false};UI.ms='';renderView();},
   'ms-open':t=>{UI.ms=UI.ms===t.dataset.k?'':t.dataset.k;renderView();},
   'ms-fechar':()=>{UI.ms='';renderView();},
