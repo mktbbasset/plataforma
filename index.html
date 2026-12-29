@@ -170,6 +170,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .tbl tr.click{cursor:pointer}
 .tbl tr.click:hover td{background:var(--surface-2)}
 .tbl .r{text-align:right}
+@media(min-width:761px) and (max-width:1400px){.tbl th,.tbl td{padding-left:7px;padding-right:7px}.tbl .prog{min-width:56px}.tbl td .pill,.tbl td .chip{white-space:nowrap}}
 .tbl tfoot td{font-weight:800;border-bottom:0}
 .pname{font-weight:800;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .psub{font-size:12.5px;color:var(--muted);margin-top:2px}
@@ -492,6 +493,49 @@ th.r .th-ord{justify-content:flex-end}
   .cal .ev{font-size:0;height:6px;padding:0}
   .cal .ev.pend{height:6px}
   .ribbon-big{font-size:28px}
+}
+/* Filtro de múltipla escolha e cabeçalho enxuto */
+.btn[hidden]{display:none}
+.ms{position:relative;display:inline-block}
+.ms-btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:7px 10px 7px 12px;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink-2);cursor:pointer;max-width:210px}
+.ms-btn .ms-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ms-btn.on{border-color:var(--azul);background:var(--azul-soft);color:var(--azul-ink);font-weight:800}
+.ms-car{width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);flex:none;opacity:.7}
+.ms.open .ms-car{transform:rotate(-135deg) translate(-2px,-2px)}
+.ms-pop{position:absolute;z-index:40;top:calc(100% + 6px);left:0;min-width:230px;max-width:min(320px,calc(100vw - 32px));background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(20,26,60,.18);padding:8px}
+.ms-list{max-height:260px;overflow:auto;display:flex;flex-direction:column}
+.ms-op{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600}
+.ms-op:hover{background:var(--surface-2)}
+.ms-op input{width:auto;margin:0;accent-color:var(--azul)}
+.ms-ats{display:flex;flex-wrap:wrap;gap:6px;padding:2px 2px 8px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.ms-at{border:1px solid var(--line);background:var(--surface-2);border-radius:999px;padding:3px 10px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;color:var(--ink-2)}
+.ms-at:hover{border-color:var(--azul);color:var(--azul-ink)}
+.ms-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 4px 2px;border-top:1px solid var(--line);margin-top:6px}
+.ms-foot .link[disabled]{opacity:.4;cursor:default;text-decoration:none}
+.fgrp .fcsv{margin-left:auto}
+.ftoggle{display:none}
+.um{position:relative}
+.um-btn{cursor:pointer;font:inherit;color:inherit;padding-right:12px}
+.um-btn .ms-car{margin-left:2px}
+.um-pop{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:50;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(20,26,60,.18);padding:8px;flex-direction:column;gap:6px;min-width:160px}
+.um.open .um-pop{display:flex}
+.um-pop .btn{justify-content:flex-start;width:100%}
+@media(max-width:760px){
+  .ftoggle{display:inline-flex}
+  .fgrp:not(.open){display:none}
+  .fgrp .fcsv{margin-left:0}
+  .ms-pop{position:fixed;left:16px;right:16px;top:auto;bottom:16px;max-width:none;max-height:70vh}
+  .ms-list{max-height:40vh}
+  .top-right{width:100%;flex-wrap:nowrap}
+  .top-right .year{flex:none}
+  .top-right .um{flex:1;min-width:0}
+  .top-right .um-btn{width:100%}
+  .top-right .um-btn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .top-right .um-btn .role-tag{display:none}
+  .top-right .btn.yellow{flex:none;padding:8px 12px}
+  .top-right .who{flex:1;min-width:0}
+  .top-right .who select{min-width:0;width:100%}
+  .top-right .who .role-tag{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{
@@ -1038,9 +1082,9 @@ function pdMeter(ym,extra=0,excl=null){
 }
 
 /* ---------- estado de interface ---------- */
-const UI={view:'painel',f:{q:'',nat:'',uf:'',dem:'',resp:'',etapa:'',pd:'todos',mes:'',meus:false},drawer:null,modal:null,form:null,formErr:null,demNew:false,
-  exp:{},acomp:{meus:false,saude:'',etapa:'',concl:false},pn:{meus:false,etapa:''},indSel:null,indF:'pend',indDraft:null,cal:null,calSel:null,proj:{modo:'abas',aba:'geral',fmt:'mes'},calf:{q:'',nat:'',resp:'',dem:'',uf:'',dur:'',prod:'',sit:'',ind:'',pend:true,meus:false},prog:{tab:'cal',cview:'mes',cmode:'padrao',tl:'trim',grp:'',per:'ano',adv:false,more:{}},
-  rel:{nat:'',dem:'',uf:'',resp:'',etapa:'',per:'ano',mes:''},relTab:'geral',pg:{sit:'',pd:'todos',nat:'',q:'',mes:''},ord:{},resumoSel:'',resumoOrig:'',sis:'notas'};
+const UI={view:'painel',ms:'',fabre:false,f:{q:'',nat:[],uf:[],dem:[],resp:[],etapa:[],pd:'todos',mes:[],meus:false},drawer:null,modal:null,form:null,formErr:null,demNew:false,
+  exp:{},acomp:{meus:false,saude:'',etapa:'',concl:false},pn:{meus:false,etapa:''},indSel:null,indF:'pend',indDraft:null,cal:null,calSel:null,proj:{modo:'abas',aba:'geral',fmt:'mes'},calf:{q:'',nat:[],resp:[],dem:[],uf:[],dur:'',prod:[],sit:[],ind:'',pend:true,meus:false},prog:{tab:'cal',cview:'mes',cmode:'padrao',tl:'trim',grp:'',per:'ano',adv:false,more:{}},
+  rel:{nat:[],dem:[],uf:[],resp:[],etapa:[],per:'ano',mes:''},relTab:'geral',pg:{sit:'',pd:'todos',nat:'',q:'',mes:''},ord:{},resumoSel:'',resumoOrig:'',sis:'notas'};
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2400);}
 
 /* ---------- estrutura ---------- */
@@ -1086,13 +1130,13 @@ function render(){
     <header class="top"><div><h1>${UI.view==='novo'&&UI.form&&UI.form.id?'Editar projeto':vt.t}</h1><div class="sub">${esc(subtitulo())}</div></div>
       <div class="top-right">
         ${can('projetos')||can('orcamento')?`<select class="year" data-ano aria-label="Ano do orçamento">${anosDisponiveis().map(a=>opt(a,'Orçamento '+a,S.anoAtivo)).join('')}</select>`:''}
-        ${CLOUD?`<span class="who" style="padding-right:12px"><span class="avatar" style="background:${corPessoa(u.id)}">${esc(ini(u.nome))}</span><b>${esc(u.nome)}</b><span class="role-tag ${g?'':'an'}">${PAPEL[u.papel]||'Analista'}</span></span><button class="btn sm" data-act="minha-senha">Minha senha</button><button class="btn sm" data-act="au-sair">Sair</button>`:
+        ${CLOUD?`<div class="um"><button type="button" class="who um-btn" data-act="um-toggle" aria-haspopup="true" aria-expanded="false" title="Minha conta"><span class="avatar" style="background:${corPessoa(u.id)}">${esc(ini(u.nome))}</span><b>${esc(u.nome)}</b><span class="role-tag ${g?'':'an'}">${PAPEL[u.papel]||'Analista'}</span><i class="ms-car" aria-hidden="true"></i></button><div class="um-pop"><button class="btn sm" data-act="minha-senha">Minha senha</button><button class="btn sm" data-act="au-sair">Sair</button></div></div>`:
         `<label class="who"><span class="avatar" style="background:${corPessoa(u.id)}">${esc(ini(u.nome))}</span><span class="sr">Perfil em uso</span>
           <select data-who>${S.equipe.map(x=>opt(x.id,x.nome,S.usuario)).join('')}</select>
           <span class="role-tag ${g?'':'an'}">${PAPEL[u.papel]||'Analista'}</span></label>`}
-        ${UI.view!=='novo'&&can('criar')?'<button class="btn yellow" data-act="novo">+ Novo projeto</button>':''}
+        ${['painel','projetos','calendario'].includes(UI.view)&&can('criar')?'<button class="btn yellow" data-act="novo">+ Novo projeto</button>':''}
       </div></header>
-    ${can('orcamento')?ribbon():''}
+    ${can('orcamento')&&UI.view==='painel'?ribbon():''}
     <section class="view" id="view">${VIEW_FN[UI.view]()}</section>
   </main></div>`;
   renderOverlay();resumoZoom();
@@ -1168,7 +1212,7 @@ VIEW_FN.painel=function(){
     ${lista.map(p=>`<tr class="click" data-act="open" data-id="${p.id}"><td><div class="pname">${esc(p.nome)}${temPD(p)?PDPILL():''}${p._global!=null?' '+pill('neutral',Object.keys(p._anos).join(' + ')):''}</div><div class="psub">${esc(p.demandante)} &nbsp;${ufTags(p.localidades)}</div></td>
       <td>${natDots(p)}</td><td>${avatars(p.responsaveis)}</td><td>${etapaPill(p.etapa)}</td>
       <td><div class="row tight"><span class="prog" style="width:70px"><i style="width:${p.progresso}%"></i></span><span class="num" style="font-size:13px;font-weight:700">${p.progresso}%</span></div></td>
-      <td class="num" style="font-size:13px;white-space:nowrap">${p.datas.inicio?fdShort(p.datas.inicio):'—'}</td><td>${sinalPend(p)}</td><td class="r num" style="font-weight:800">${brl(valor(p))}${p._global!=null?`<div class="psub" style="font-weight:600;white-space:nowrap">de ${brl(p._global)} no total</div>`:''}</td></tr>`).join('')}
+      <td class="num" style="font-size:13px;white-space:nowrap">${p.datas.inicio?fdShort(p.datas.inicio):'—'}</td><td>${sinalPend(p)}</td><td class="r num" style="font-weight:800">${brl(valor(p))}${p._global!=null?`<div class="psub" style="font-weight:600;max-width:120px;margin-left:auto">de ${brl(p._global)} no total</div>`:''}</td></tr>`).join('')}
     </tbody><tfoot><tr><td colspan="7">${lista.length} projeto${lista.length>1?'s':''}</td><td class="r num">${brl(totLista)}</td></tr></tfoot></table></div>`:'<div class="empty"><b>Nenhum projeto com estes filtros.</b>Mude os filtros ou cadastre um projeto.</div>'}
   </div>
   <div class="card mt pdstrip"><div class="pdstrip-h"><h2>Pequenas Despesas<small>${fmes(ym)}</small></h2>${pdList.length?`<button class="link" data-act="pd-list" data-ym="${ym}">Ver ${pdList.length===1?'o projeto':`os ${pdList.length} projetos`} do mês</button>`:'<span class="muted" style="font-size:13px">Nenhuma rubrica marcada neste mês</span>'}</div>${pdMeter(ym)}</div>
@@ -1189,16 +1233,40 @@ function filtrar(list,f){
   return list.filter(p=>{
     if(f.meus&&!mine(p))return false;
     if(q&&!(p.nome+' '+p.descricao+' '+p.demandante+' '+p.rubricas.map(r=>r.obs).join(' ')).toLowerCase().includes(q))return false;
-    if(f.nat&&!p.rubricas.some(r=>r.natureza===f.nat))return false;
-    if(f.uf&&!p.localidades.includes(f.uf))return false;
-    if(f.dem&&p.demandante!==f.dem)return false;
-    if(f.resp&&!p.responsaveis.includes(f.resp))return false;
-    if(f.etapa&&p.etapa!==f.etapa)return false;
-    if(f.pd==='sim'&&!(f.mes?valorPD(p,f.mes)>0:temPD(p)))return false;
+    if(!emAlgum(f.nat,p.rubricas.map(r=>r.natureza)))return false;
+    if(!emAlgum(f.uf,p.localidades))return false;
+    if(!em(f.dem,p.demandante))return false;
+    if(!emAlgum(f.resp,p.responsaveis))return false;
+    if(!em(f.etapa,p.etapa))return false;
+    const ms=arr(f.mes);
+    if(f.pd==='sim'&&!(ms.length?ms.some(m=>valorPD(p,m)>0):temPD(p)))return false;
     if(f.pd==='nao'&&temPD(p))return false;
-    if(f.mes&&!noMes(p,f.mes))return false;
+    if(ms.length&&!ms.some(m=>noMes(p,m)))return false;
     return true;});
 }
+/* ---------- filtro de múltipla escolha: várias opções ao mesmo tempo ---------- */
+const arr=v=>Array.isArray(v)?v:(v===''||v==null||v===false?[]:[v]);
+const em=(v,x)=>{const a=arr(v);return !a.length||a.includes(x);};
+const emAlgum=(v,xs)=>{const a=arr(v);return !a.length||xs.some(x=>a.includes(x));};
+const MESES_L=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+function msel(obj,key,rot,ops,o={}){
+  const sel=arr(UI[obj][key]).filter(v=>ops.some(x=>x[0]===v)||o.livre),k=obj+'.'+key,aberto=UI.ms===k;
+  const nome1=v=>((ops.find(x=>x[0]===v)||[0,v])[1]);
+  const lab=!sel.length?rot:sel.length===1?nome1(sel[0]):`${rot} · ${sel.length}`;
+  const atalhos=(o.atalhos||[]).map(([t,vs])=>`<button type="button" class="ms-at" data-act="ms-set" data-k="${k}" data-vals='${JSON.stringify(vs)}'>${esc(t)}</button>`).join('');
+  return `<div class="ms${aberto?' open':''}"><button type="button" class="ms-btn${sel.length?' on':''}" data-act="ms-open" data-k="${k}" aria-haspopup="true" aria-expanded="${aberto}" title="${esc(rot)}"><span class="ms-t">${esc(lab)}</span><i class="ms-car" aria-hidden="true"></i></button>
+  ${aberto?`<div class="ms-pop" role="group" aria-label="${esc(rot)}">${atalhos?`<div class="ms-ats">${atalhos}</div>`:''}
+    <div class="ms-list">${ops.map(([v,l])=>`<label class="ms-op"><input type="checkbox" data-ms="${k}" data-val="${esc(v)}"${arr(UI[obj][key]).includes(v)?' checked':''}><span>${esc(l)}</span></label>`).join('')||'<span class="muted" style="padding:6px 8px;font-size:13px">Sem opções</span>'}</div>
+    <div class="ms-foot"><button type="button" class="link" data-act="ms-limpar" data-k="${k}"${sel.length?'':' disabled'}>Limpar</button><button type="button" class="btn sm primary" data-act="ms-fechar">Pronto</button></div></div>`:''}</div>`;
+}
+function msRender(foco){
+  const l0=$('.ms-pop .ms-list'),st=l0?l0.scrollTop:0;renderView();
+  const l1=$('.ms-pop .ms-list');if(l1)l1.scrollTop=st;
+  if(foco){const c=[...$$('.ms-pop input[data-ms]')].find(x=>x.dataset.val===foco);if(c)c.focus({preventScroll:true});}
+}
+const mesesDoAno=()=>[...Array(12)].map((_,i)=>`${S.anoAtivo}-${String(i+1).padStart(2,'0')}`);
+const opMeses=()=>{const a=arr(UI.f.mes).filter(m=>!mesesDoAno().includes(m)).sort();return [...mesesDoAno().map((m,i)=>[m,MESES_L[i]]),...a.map(m=>[m,fmes(m)])];};
+const trimestres=()=>[['1º tri',mesesDoAno().slice(0,3)],['2º tri',mesesDoAno().slice(3,6)],['3º tri',mesesDoAno().slice(6,9)],['4º tri',mesesDoAno().slice(9)],['Ano todo',mesesDoAno()]];
 const segBtn=(obj,key,val,label)=>`<button aria-pressed="${UI[obj][key]===val}" class="${UI[obj][key]===val?'on':''}" data-act="seg" data-o="${obj}" data-k="${key}" data-val='${JSON.stringify(val)}'>${label}</button>`;
 /* ---------- Projetos em abas, no formato da planilha do PAC ---------- */
 const MES_C=['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'];
@@ -1216,11 +1284,11 @@ function abaDe(p,r){
 }
 function planLanc(){
   const f=UI.f,ano=S.anoAtivo,out=[];
-  filtrar(projAno(),Object.assign({},f,{pd:'todos',mes:'',nat:'',uf:''})).filter(ativo).forEach(p=>p.rubricas.forEach(r=>{
+  filtrar(projAno(),Object.assign({},f,{pd:'todos',mes:[],nat:[],uf:[],dem:[]})).filter(ativo).forEach(p=>p.rubricas.forEach(r=>{
     if(!(+r.valor))return;
-    if(f.nat&&r.natureza!==f.nat)return;
-    if(f.uf&&!(r.uf?r.uf===f.uf:p.localidades.includes(f.uf)))return;
-    const mes=mesRub(p,r);out.push({p,r,mes,aba:abaDe(p,r),v:+r.valor||0,i:+mes.slice(5,7)-1,dentro:+mes.slice(0,4)===ano});}));
+    if(!em(f.nat,r.natureza))return;
+    if(!(r.uf?em(f.uf,r.uf):emAlgum(f.uf,p.localidades)))return;
+    const mes=mesRub(p,r);if(arr(f.mes).length&&!arr(f.mes).includes(mes))return;out.push({p,r,mes,aba:abaDe(p,r),v:+r.valor||0,i:+mes.slice(5,7)-1,dentro:+mes.slice(0,4)===ano});}));
   return out;
 }
 function planAbas(L){
@@ -1288,22 +1356,27 @@ function planilhaBody(){
   return tabs+(P.aba==='geral'||!aba?planGeral(L,abas):planAba(L,aba,abas));
 }
 
+function nFiltrosProj(){const f=UI.f,ab=UI.proj.modo==='abas';
+  return (f.q?1:0)+(f.meus?1:0)+['nat','uf','resp','etapa','mes'].filter(k=>arr(f[k]).length).length+(ab?0:(arr(f.dem).length?1:0)+(f.pd!=='todos'?1:0));}
 VIEW_FN.projetos=function(){
-  const f=UI.f,ab=UI.proj.modo==='abas';
-  const dems=[...new Set([...S.config.demandantes,...S.projetos.map(p=>p.demandante)])];
+  const f=UI.f,ab=UI.proj.modo==='abas',n=nFiltrosProj();
+  const dems=[...new Set([...S.config.demandantes,...S.projetos.map(p=>p.demandante)])].filter(Boolean);
   return `<div class="filters">
     <div class="seg" role="group" aria-label="Formato da tela">${segBtn('proj','modo','abas','Abas do PAC')}${segBtn('proj','modo','lista','Lista')}</div>
     <input type="search" placeholder="${ab?'Buscar por evento ou informação':'Buscar por nome, área ou origem da verba'}" value="${esc(f.q)}" data-filter="q" aria-label="Buscar projetos">
     <div class="seg">${segBtn('f','meus',false,'Todos')}${segBtn('f','meus',true,'Meus')}</div>
+    <button type="button" class="btn sm ftoggle" data-act="f-toggle" aria-expanded="${!!UI.fabre}">Filtros${n?` (${n})`:''}</button>
+  </div>
+  <div class="filters fgrp${UI.fabre?' open':''}">
     ${ab?'':`<div class="seg" title="Pequenas Despesas">${segBtn('f','pd','todos','Todas as despesas')}${segBtn('f','pd','sim','Pequenas Despesas')}${segBtn('f','pd','nao','Demais')}</div>`}
-    <select data-filter="nat" aria-label="Natureza"><option value="">Todas as naturezas</option>${NAT.map(x=>opt(x.id,x.nome,f.nat)).join('')}</select>
-    <select data-filter="uf" aria-label="UF"><option value="">Todas as UFs</option>${UFS.map(([s,n])=>opt(s,s+' ('+n+')',f.uf)).join('')}</select>
-    ${ab?'':`<select data-filter="dem" aria-label="Demandante"><option value="">Todas as áreas</option>${dems.map(x=>opt(x,x,f.dem)).join('')}</select>`}
-    <select data-filter="resp" aria-label="Responsável"><option value="">Todos os responsáveis</option>${equipeTrab().map(x=>opt(x.id,x.nome,f.resp)).join('')}</select>
-    <select data-filter="etapa" aria-label="Etapa"><option value="">Todas as etapas</option>${ETAPAS.map(e=>opt(e,e,f.etapa)).join('')}</select>
-    ${ab?'':`<input type="month" data-filter="mes" value="${esc(f.mes)}" aria-label="Mês">`}
-    <button class="btn sm" data-act="clear-f">Limpar filtros</button>
-    <button class="btn sm" data-act="csv-proj">Exportar CSV</button>
+    ${msel('f','nat','Natureza',NAT.map(x=>[x.id,x.nome]))}
+    ${msel('f','mes','Mês',opMeses(),{atalhos:trimestres()})}
+    ${msel('f','etapa','Etapa',ETAPAS.map(e=>[e,e]))}
+    ${msel('f','resp','Responsável',equipeTrab().map(x=>[x.id,x.nome]))}
+    ${ab?'':msel('f','dem','Área',dems.map(x=>[x,x]))}
+    ${msel('f','uf','UF',UFS.map(([s,nm])=>[s,s+' ('+nm+')']))}
+    <button class="btn sm" data-act="clear-f" ${n?'':'hidden'}>Limpar filtros</button>
+    <button class="btn sm fcsv" data-act="csv-proj">Exportar CSV</button>
   </div><div id="plist">${projList()}</div>`;
 };
 function projList(){
@@ -1314,14 +1387,14 @@ function projListaOrig(){
   const list=ordArr('proj',filtrar(projAno(),UI.f).sort((a,b)=>(a.datas.inicio||'9999').localeCompare(b.datas.inicio||'9999')),KEYS_PROJ);
   if(!list.length)return `<div class="card"><div class="empty"><b>Nenhum projeto encontrado.</b>${S.projetos.length?'Ajuste os filtros ou limpe a busca.':'Comece cadastrando o primeiro projeto.'}<div style="margin-top:12px"><button class="btn yellow" data-act="novo">+ Novo projeto</button></div></div></div>`;
   const tot=list.filter(ativo).reduce((a,p)=>a+valor(p),0);
-  const pdNote=UI.f.pd==='sim'&&UI.f.mes?`<div class="note" style="margin-bottom:12px">Pequenas Despesas em ${fmes(UI.f.mes)}: ${brl(pdMes(UI.f.mes))} de ${brl(S.config.limitePD)}. Saldo de ${brl(S.config.limitePD-pdMes(UI.f.mes))}.</div>`:'';
+  const pdNote=UI.f.pd==='sim'?arr(UI.f.mes).map(m=>`<div class="note" style="margin-bottom:12px">Pequenas Despesas em ${fmes(m)}: ${brl(pdMes(m))} de ${brl(S.config.limitePD)}. Saldo de ${brl(S.config.limitePD-pdMes(m))}.</div>`).join(''):'';
   return pdNote+`<div class="card" style="padding:6px 8px"><div class="tbl-wrap"><table class="tbl"><thead><tr>${ordTH('proj','nome','Projeto')}${ordTH('proj','nat','Natureza')}${ordTH('proj','resp','Responsáveis')}${ordTH('proj','etapa','Etapa')}${ordTH('proj','prog','Progresso')}${ordTH('proj','pend','Pend.')}${ordTH('proj','valor','Valor','r')}</tr></thead><tbody>
   ${list.map(p=>{return `<tr class="click" data-act="open" data-id="${p.id}">
     <td><div class="pname">${esc(p.nome)}${temPD(p)?PDPILL():''}${p._global!=null?' '+pill('neutral',Object.keys(p._anos).join(' + ')):''}</div><div class="psub">${esc(p.demandante)} &nbsp;${ufTags(p.localidades)}</div></td>
     <td>${natDots(p)}</td><td>${avatars(p.responsaveis)}</td><td>${etapaPill(p.etapa)}</td>
     <td><div class="row tight"><span class="prog" style="width:80px"><i style="width:${p.progresso}%"></i></span><span class="num" style="font-size:13px;font-weight:700">${p.progresso}%</span></div></td>
     <td>${sinalPend(p)}</td>
-    <td class="r num" style="font-weight:800">${brl(valor(p))}${p._global!=null?`<div class="psub" style="font-weight:600;white-space:nowrap">de ${brl(p._global)} no total</div>`:''}</td></tr>`;}).join('')}
+    <td class="r num" style="font-weight:800">${brl(valor(p))}${p._global!=null?`<div class="psub" style="font-weight:600;max-width:120px;margin-left:auto">de ${brl(p._global)} no total</div>`:''}</td></tr>`;}).join('')}
   </tbody><tfoot><tr><td colspan="6">${list.length} projeto${list.length>1?'s':''} (cancelados não entram no total)</td><td class="r num">${brl(tot)}</td></tr></tfoot></table></div></div>`;
 }
 
@@ -2104,38 +2177,38 @@ function progLista({ind=true}={}){
   return S.projetos.filter(p=>{
     if(!ativo(p))return false;
     if(cf.meus&&!mine(p))return false;
-    if(cf.resp&&!p.responsaveis.includes(cf.resp))return false;
-    if(cf.nat&&!p.rubricas.some(r=>r.natureza===cf.nat))return false;
-    if(cf.dem&&p.demandante!==cf.dem)return false;
-    if(cf.uf&&!p.localidades.includes(cf.uf))return false;
+    if(!emAlgum(cf.resp,p.responsaveis))return false;
+    if(!emAlgum(cf.nat,p.rubricas.map(r=>r.natureza)))return false;
+    if(!em(cf.dem,p.demandante))return false;
+    if(!emAlgum(cf.uf,p.localidades))return false;
     if(cf.dur&&tipoDur(p)!==cf.dur)return false;
-    if(cf.prod&&prodDe(p)!==cf.prod)return false;
-    if(cf.sit&&sitTemp(p,hj)!==cf.sit)return false;
+    if(!em(cf.prod,prodDe(p)))return false;
+    if(!em(cf.sit,sitTemp(p,hj)))return false;
     if(ind&&cf.ind&&!indPred(cf.ind,p,hj))return false;
     if(q&&!semAc(p.nome+' '+p.demandante+' '+(p.descricao||'')).includes(q))return false;
     return true;});
 }
-function filtrosAtivos(){const cf=UI.calf;return ['q','resp','nat','dem','uf','dur','prod','sit','ind'].filter(k=>cf[k]).length+(cf.meus!==false?1:0);}
+function filtrosAtivos(){const cf=UI.calf;return ['q','dur','ind'].filter(k=>cf[k]).length+['resp','nat','dem','uf','prod','sit'].filter(k=>arr(cf[k]).length).length+(cf.meus!==false?1:0);}
 function progFiltros(){
   const cf=UI.calf,P=UI.prog,n=filtrosAtivos();
   const dems=[...new Set(S.projetos.map(p=>p.demandante).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   const ufs=[...new Set(S.projetos.flatMap(p=>p.localidades))].sort();
-  const av=['dur','dem','uf'].filter(k=>cf[k]).length;
+  const av=(cf.dur?1:0)+['dem','uf'].filter(k=>arr(cf[k]).length).length;
   const IND={curso:'Em curso',prox:'Abrem em 30 dias',enc:'Encerram em 30 dias','p:andamento':'Em andamento','p:validacao':'Em validação','p:finalizado':'Finalizados'};
   return `<div class="filters" id="prog-f">
     <input type="search" data-calf="q" value="${esc(cf.q)}" placeholder="Buscar por nome" aria-label="Buscar por nome">
     <div class="seg">${segBtn('calf','meus',false,'Todos')}${segBtn('calf','meus',true,'Meus')}</div>
-    <select data-calf="resp" aria-label="Responsável"><option value="">Todos os responsáveis</option>${equipeTrab().map(x=>opt(x.id,x.nome,cf.resp)).join('')}</select>
-    <select data-calf="nat" aria-label="Categoria"><option value="">Todas as categorias</option>${NAT.map(x=>opt(x.id,x.nome,cf.nat)).join('')}</select>
-    <select data-calf="prod" aria-label="Status de produção"><option value="">Todos os status</option>${PROD.map(x=>opt(x.id,x.n,cf.prod)).join('')}</select>
-    <select data-calf="sit" aria-label="Situação temporal"><option value="">Qualquer situação</option>${Object.entries(SITS).map(([k,v])=>opt(k,v,cf.sit)).join('')}</select>
+    ${msel('calf','resp','Responsável',equipeTrab().map(x=>[x.id,x.nome]))}
+    ${msel('calf','nat','Categoria',NAT.map(x=>[x.id,x.nome]))}
+    ${msel('calf','prod','Status de produção',PROD.map(x=>[x.id,x.n]))}
+    ${msel('calf','sit','Situação',Object.entries(SITS))}
     <button class="btn sm" data-act="prog-adv" aria-expanded="${!!P.adv}">Mais filtros${av?` (${av})`:''}</button>
     <button class="btn sm" id="prog-clear" data-act="prog-limpar" ${n?'':'hidden'}>Limpar filtros</button>
   </div>
   ${P.adv?`<div class="filters">
     <select data-calf="dur" aria-label="Duração"><option value="">Qualquer duração</option>${opt('pontual','Pontuais (até '+(LONGA_DIAS-1)+' dias)',cf.dur)}${opt('longa','Longa duração ('+LONGA_DIAS+' dias ou mais)',cf.dur)}</select>
-    <select data-calf="dem" aria-label="Área demandante"><option value="">Todas as áreas</option>${dems.map(x=>opt(x,x,cf.dem)).join('')}</select>
-    <select data-calf="uf" aria-label="Local"><option value="">Todos os locais</option>${ufs.map(x=>opt(x,(UFS.find(u=>u[0]===x)||[])[1]?`${x}, ${UFS.find(u=>u[0]===x)[1]}`:x,cf.uf)).join('')}</select>
+    ${msel('calf','dem','Área demandante',dems.map(x=>[x,x]))}
+    ${msel('calf','uf','Local',ufs.map(x=>[x,(UFS.find(u=>u[0]===x)||[])[1]?`${x}, ${UFS.find(u=>u[0]===x)[1]}`:x]))}
     <label class="row tight" style="font-size:13.5px;font-weight:600"><input type="checkbox" data-calf="pend" ${cf.pend?'checked':''}> Mostrar pendências no calendário</label></div>`:''}
   ${cf.ind?`<div class="filters"><span class="pill neutral">Indicador: ${IND[cf.ind]||cf.ind}</span><button class="link" data-act="prog-ind-off" style="font-size:13px">Remover</button></div>`:''}`;
 }
@@ -2360,7 +2433,7 @@ function relatorioGeral(){
   const fora=rowsAll.filter(r=>!months.includes(r.mes)).reduce((a,r)=>a+r.v,0);
   const pdM=months.map((ym,i)=>({label:MES3[i],v:pdMes(ym),c:'var(--azul)'}));
   const byResp={};pf.forEach(p=>p.responsaveis.forEach(id=>{byResp[id]=byResp[id]||{v:0,n:0};byResp[id].v+=valor(p);byResp[id].n++;}));
-  const filtros=[mes&&fmes(mes),rf.nat&&NATMAP[rf.nat].nome,rf.dem,rf.uf,rf.resp&&nome(rf.resp),rf.etapa].filter(Boolean);
+  const filtros=[mes&&fmes(mes),...arr(rf.nat).map(n=>NATMAP[n].nome),...arr(rf.dem),...arr(rf.uf),...arr(rf.resp).map(nome),...arr(rf.etapa)].filter(Boolean);
   const dems=[...new Set([...S.config.demandantes,...S.projetos.map(p=>p.demandante)])];
   return `<div class="rep-head">${logoSrc()?`<img class="rep-logo" src="${logoSrc()}" alt="BB Asset">`:''}<h2 style="margin:0">Relatório de projetos de promoção e patrocínio, ${mes?fmes(mes):'orçamento '+ano}</h2><div class="muted">Gerado em ${fd(today())}${filtros.length?'. Filtros: '+esc(filtros.join(', ')):''}</div></div>
   <div class="filters rel-per">
@@ -2370,12 +2443,12 @@ function relatorioGeral(){
     <span style="margin-left:auto" class="row tight"><button class="btn sm" data-act="csv-rub">Exportar rubricas (CSV)</button><button class="btn sm" data-act="print">Imprimir ou salvar PDF</button><button class="btn sm primary" data-act="rel-ppt">Baixar PowerPoint</button></span>
   </div>
   <div class="filters">
-    <select data-rel="nat" aria-label="Natureza"><option value="">Todas as naturezas</option>${NAT.map(x=>opt(x.id,x.nome,rf.nat)).join('')}</select>
-    <select data-rel="dem" aria-label="Área demandante"><option value="">Todas as áreas</option>${dems.map(x=>opt(x,x,rf.dem)).join('')}</select>
-    <select data-rel="uf" aria-label="UF"><option value="">Todas as UFs</option>${UFS.map(([s])=>opt(s,s,rf.uf)).join('')}</select>
-    <select data-rel="resp" aria-label="Responsável"><option value="">Todos os responsáveis</option>${equipeTrab().map(x=>opt(x.id,x.nome,rf.resp)).join('')}</select>
-    <select data-rel="etapa" aria-label="Etapa"><option value="">Todas as etapas</option>${ETAPAS.filter(e=>e!=='Cancelado').map(e=>opt(e,e,rf.etapa)).join('')}</select>
-    <button class="btn sm" data-act="rel-clear">Limpar filtros</button>
+    ${msel('rel','nat','Natureza',NAT.map(x=>[x.id,x.nome]))}
+    ${msel('rel','dem','Área demandante',dems.filter(Boolean).map(x=>[x,x]))}
+    ${msel('rel','uf','UF',UFS.map(([s])=>[s,s]))}
+    ${msel('rel','resp','Responsável',equipeTrab().map(x=>[x.id,x.nome]))}
+    ${msel('rel','etapa','Etapa',ETAPAS.filter(e=>e!=='Cancelado').map(e=>[e,e]))}
+    <button class="btn sm" data-act="rel-clear" ${['nat','dem','uf','resp','etapa'].some(k=>arr(rf[k]).length)?'':'hidden'}>Limpar filtros</button>
   </div>
   <div class="strip">
     <div><div class="l">${mes?'Valor no mês':filtros.length?'Valor no recorte':'Comprometido'}</div><div class="v num">${compact(tot)}</div><div class="s">${!can('orcamento')?`${pf.length} projeto${pf.length===1?'':'s'}`:orc?pctf(tot/orc)+' do orçamento':'Sem orçamento lançado'}</div></div>
@@ -2824,13 +2897,13 @@ function csvRubricas(){
    ===================================================================== */
 function relBase(rf){
   const ano=S.anoAtivo,mes=rf.per==='mes'?rf.mes:'';
-  const projs=projAno().filter(ativo).filter(p=>(!rf.dem||p.demandante===rf.dem)&&(!rf.resp||p.responsaveis.includes(rf.resp))&&(!rf.etapa||p.etapa===rf.etapa));
-  const rowsAll=linhas(projs).filter(r=>(!rf.nat||r.nat===rf.nat)&&(!rf.uf||r.uf===rf.uf));
+  const projs=projAno().filter(ativo).filter(p=>em(rf.dem,p.demandante)&&emAlgum(rf.resp,p.responsaveis)&&em(rf.etapa,p.etapa));
+  const rowsAll=linhas(projs).filter(r=>em(rf.nat,r.nat)&&em(rf.uf,r.uf));
   const rows=mes?rowsAll.filter(r=>r.mes===mes):rowsAll;
   const ids=new Set(rows.map(r=>r.p.id));
   const eventoNoMes=p=>{const a=p.datas.inicio,b=fimEvento(p);return mes&&a&&a.slice(0,7)<=mes&&b.slice(0,7)>=mes;};
   const pf=projs.filter(p=>ids.has(p.id));
-  const filtros=[rf.nat&&NATMAP[rf.nat].nome,rf.dem,rf.uf,rf.resp&&nome(rf.resp),rf.etapa].filter(Boolean);
+  const filtros=[...arr(rf.nat).map(n=>NATMAP[n].nome),...arr(rf.dem),...arr(rf.uf),...arr(rf.resp).map(nome),...arr(rf.etapa)].filter(Boolean);
   return{ano,mes,projs,rowsAll,rows,pf,filtros,eventoNoMes};
 }
 const somaV=rs=>rs.reduce((a,r)=>a+r.v,0);
@@ -3531,7 +3604,7 @@ const ACT_SIS={
 
 /* ---------- ações ---------- */
 function proj(id){return S.projetos.find(p=>p.id===id);}
-function go(v){UI.view=v;if(v==='novo'&&!UI.form)UI.form=newDraft();UI.drawer=null;UI.modal=null;render();window.scrollTo(0,0);}
+function go(v){UI.view=v;UI.ms='';if(v==='novo'&&!UI.form)UI.form=newDraft();UI.drawer=null;UI.modal=null;render();window.scrollTo(0,0);}
 const ACT={
   go:t=>go(t.dataset.v),
   novo:()=>{if(!UI.form||UI.form.id){UI.form=newDraft();UI.formErr=null;}go('novo');},
@@ -3552,14 +3625,20 @@ const ACT={
   'form-cancel':()=>{const id=UI.form&&UI.form.id;UI.form=null;UI.formErr=null;UI.demNew=false;if(id){UI.view='projetos';render();UI.drawer=id;renderOverlay();}else go('painel');},
   'form-reset':()=>{UI.form=newDraft();UI.formErr=null;renderView();},
   'pd-list':t=>{UI.modal={type:'pd',ym:t.dataset.ym};renderOverlay();},
-  'pd-filter':t=>{UI.f=Object.assign(UI.f,{pd:'sim',mes:t.dataset.ym,meus:false,q:'',nat:'',uf:'',dem:'',resp:'',etapa:''});UI.modal=null;go('projetos');},
+  'pd-filter':t=>{UI.f=Object.assign(UI.f,{pd:'sim',mes:[t.dataset.ym],meus:false,q:'',nat:[],uf:[],dem:[],resp:[],etapa:[]});UI.modal=null;go('projetos');},
   'pend-toggle':t=>{const p=proj(t.dataset.id),x=p.pendencias.find(z=>z.id===t.dataset.pid);x.feita=!x.feita;log(p,`Pendência “${x.titulo}” ${x.feita?'concluída':'reaberta'}`);persist();render();},
   'pend-add':t=>{const box=t.closest('.pend-add'),ti=box.querySelector('input[type=text]'),dt=box.querySelector('input[type=date]');
     if(!ti.value.trim()){ti.focus();toast('Descreva a pendência');return;}if(!dt.value){dt.focus();toast('Informe a data da pendência');return;}
     const p=proj(t.dataset.id);p.pendencias.push({id:uid(),titulo:ti.value.trim(),data:dt.value,feita:false});log(p,`Pendência “${ti.value.trim()}” criada para ${fd(dt.value)}`);persist();render();toast('Pendência adicionada');},
   'pend-del':t=>{const p=proj(t.dataset.id),x=p.pendencias.find(z=>z.id===t.dataset.pid);p.pendencias=p.pendencias.filter(z=>z!==x);log(p,`Pendência “${x.titulo}” excluída`);persist();render();},
   seg:t=>{UI[t.dataset.o][t.dataset.k]=JSON.parse(t.dataset.val);renderView();},
-  'clear-f':()=>{UI.f={q:'',nat:'',uf:'',dem:'',resp:'',etapa:'',pd:'todos',mes:'',meus:false};renderView();},
+  'clear-f':()=>{UI.f={q:'',nat:[],uf:[],dem:[],resp:[],etapa:[],pd:'todos',mes:[],meus:false};UI.ms='';renderView();},
+  'ms-open':t=>{UI.ms=UI.ms===t.dataset.k?'':t.dataset.k;renderView();},
+  'ms-fechar':()=>{UI.ms='';renderView();},
+  'ms-limpar':t=>{const[o,k]=t.dataset.k.split('.');UI[o][k]=[];msRender();},
+  'ms-set':t=>{const[o,k]=t.dataset.k.split('.');UI[o][k]=JSON.parse(t.dataset.vals);msRender();},
+  'f-toggle':()=>{UI.fabre=!UI.fabre;renderView();},
+  'um-toggle':t=>{const u=t.closest('.um');const a=u.classList.toggle('open');t.setAttribute('aria-expanded',a);},
   'ind-go':t=>{UI.indSel=t.dataset.id;UI.indDraft=null;const p=proj(t.dataset.id);UI.indF=indPreenchido(p)?'ok':indDevido(p)?'pend':'fut';go('indicadores');},
   'ind-sel':t=>{UI.indSel=t.dataset.id;UI.indDraft=null;renderView();if(innerWidth<1100)$('#indform')?.scrollIntoView({behavior:'smooth'});},
   'ind-f':t=>{UI.indF=t.dataset.k;renderView();},
@@ -3578,11 +3657,11 @@ const ACT={
   'proj-aba':t=>{UI.proj.aba=t.dataset.aba;UI.proj.modo='abas';renderView();},
   'prog-tab':t=>{UI.prog.tab=t.dataset.tab;renderView();},
   'prog-adv':()=>{UI.prog.adv=!UI.prog.adv;renderView();},
-  'prog-limpar':()=>{const m=false;UI.calf={q:'',nat:'',resp:'',dem:'',uf:'',dur:'',prod:'',sit:'',ind:'',pend:UI.calf.pend,meus:m};renderView();},
+  'prog-limpar':()=>{const m=false;UI.calf={q:'',nat:[],resp:[],dem:[],uf:[],dur:'',prod:[],sit:[],ind:'',pend:UI.calf.pend,meus:m};UI.ms='';renderView();},
   'prog-ind':t=>{UI.calf.ind=UI.calf.ind===t.dataset.k?'':t.dataset.k;renderView();},
   'prog-ind-off':()=>{UI.calf.ind='';renderView();},
   'prog-more':t=>{UI.prog.more[t.dataset.col]=true;renderView();},
-  'rel-clear':()=>{UI.rel=Object.assign(UI.rel,{nat:'',dem:'',uf:'',resp:'',etapa:''});renderView();},
+  'rel-clear':()=>{UI.rel=Object.assign(UI.rel,{nat:[],dem:[],uf:[],resp:[],etapa:[]});UI.ms='';renderView();},
   print:()=>window.print(),
   'csv-proj':()=>csvProjetos(),
   'csv-rub':()=>csvRubricas(),
@@ -3668,9 +3747,10 @@ Object.assign(ACT,AUTH_ACT,ACT_SIS,{
   'rs-csv':()=>csvResumo(),
   'rel-ppt':async t=>{t.disabled=true;toast('Gerando o PowerPoint…');try{await gerarPPT();}catch(e){console.error(e);toast('Não foi possível gerar o PowerPoint');}t.disabled=false;}
 });
-document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=ACT[t.dataset.act];if(!a)return;if(t.dataset.act==='close-overlay'&&e.target!==t)return;a(t,e);});
+document.addEventListener('click',e=>{if(UI.ms&&!e.target.closest('.ms')){UI.ms='';renderView();}const um=$('.um.open');if(um&&!e.target.closest('.um'))um.classList.remove('open');const t=e.target.closest('[data-act]');if(!t)return;const a=ACT[t.dataset.act];if(!a)return;if(t.dataset.act==='close-overlay'&&e.target!==t)return;a(t,e);});
 document.addEventListener('input',e=>{if(e.target.id!=='au-busca')return;const q=semAc(e.target.value);$$('.av-btn').forEach(b=>{b.hidden=!!q&&!b.dataset.n.includes(q);});});
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){const um=$('.um.open');if(um){um.classList.remove('open');return;}if(UI.ms){UI.ms='';renderView();return;}}
   if(e.key==='Enter'&&e.target.matches('.auth input')){e.preventDefault();$('.auth .btn.primary')?.click();return;}
   if(e.key==='Escape'&&(UI.drawer||UI.modal)){if(UI.modal)UI.modal=null;else UI.drawer=null;renderOverlay();}
   if((e.key==='Enter'||e.key===' ')&&e.target.matches('.cal .d')){e.preventDefault();UI.calSel=e.target.dataset.d;renderView();}
@@ -3714,7 +3794,8 @@ function onField(e){
     if(e.type==='change'){const p=proj(ds.slider);p.progresso=+t.value;log(p,`Progresso atualizado para ${t.value}%`);persist();render();}return;}
   if(ds.etapa!==undefined&&e.type==='change'){const p=proj(ds.etapa);log(p,`Etapa alterada de ${p.etapa} para ${t.value}`);const antes=p.etapa;p.etapa=t.value;const pa=prodDe(p);ajustaProd(p,antes);if(prodDe(p)!==pa)log(p,`Status de produção alterado de ${PRODMAP[pa].n} para ${PRODMAP[prodDe(p)].n}`);persist();render();toast('Etapa atualizada');return;}
   if(ds.prod!==undefined&&e.type==='change'){const p=proj(ds.prod);if(!p||!podeEditar(p)||!PRODMAP[t.value])return;const pa=prodDe(p);if(t.value===pa)return;log(p,`Status de produção alterado de ${PRODMAP[pa].n} para ${PRODMAP[t.value].n}`);p.producao=t.value;persist();render();toast('Status de produção atualizado');return;}
-  if(ds.filter!==undefined){UI.f[ds.filter]=t.value;if(ds.filter==='q'){const l=$('#plist');if(l)l.innerHTML=projList();}else if(e.type==='change')renderView();return;}
+  if(ds.ms!==undefined&&e.type==='change'){const[o,k]=ds.ms.split('.');const a=arr(UI[o][k]).slice(),v=ds.val,ix=a.indexOf(v);if(t.checked&&ix<0)a.push(v);if(!t.checked&&ix>=0)a.splice(ix,1);UI[o][k]=a;msRender(v);return;}
+  if(ds.filter!==undefined){UI.f[ds.filter]=t.value;if(ds.filter==='q'){const l=$('#plist');if(l)l.innerHTML=projList();const c=$('[data-act="clear-f"]');if(c)c.hidden=!nFiltrosProj();const ft=$('.ftoggle');if(ft){const n=nFiltrosProj();ft.textContent='Filtros'+(n?` (${n})`:'');}}else if(e.type==='change')renderView();return;}
   if(ds.pnf!==undefined&&e.type==='change'){UI.pn[ds.pnf]=t.value;renderView();return;}
   if(ds.pgf!==undefined){UI.pg[ds.pgf]=t.value;if(ds.pgf==='q'){if(e.type==='input'){clearTimeout(UI._pgT);UI._pgT=setTimeout(()=>{const a=$('#view');if(a){const pos=t.selectionStart;renderView();const n=$('[data-pgf="q"]');if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(x){}}}},250);}}else if(e.type==='change')renderView();return;}
   if(ds.pago!==undefined&&e.type==='change'){const p=proj(ds.pago);if(!p||!podeEditar(p))return;const a=alvoPag(p,ds.ri,ds.pi);if(!a)return;
